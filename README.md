@@ -1,0 +1,76 @@
+# Aervelys · Asteria Islands
+
+A fictional flight simulator for a keyboard or standard gamepad. The static site lives in `dist/` and runs in a WebGL 2 browser. All dependencies are local. There is no build step. Pilot profiles and graphics preferences are saved locally in each browser, separately for each site address. Your callsign is **Aervelys 21** (air-VEL-iss two one).
+
+## Run locally
+
+From the extracted project directory, run the following command and open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in a WebGL 2 browser. Use the same address and port on future visits to keep access to your flight log.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
+## Flying
+
+- Open the top-left menu with **H**, change graphics with **Shift+G**, and open the planner with **P**. Select a destination, departure and weather, then choose a runway, gate or approach start.
+- Select a plane in **Hangar**. The 21 aircraft and variants have distinct speeds and control rates. Use **Stunt flight** to start at altitude near Nova Bay.
+- Use **S / W** for pitch up and down, **A / D** to roll and **Q / E** to steer. Tap **X / Z** for finer pitch control. The arrow keys ↑ and ↓ control power. **F** toggles flaps. Hold **B** to brake on the ground.
+- **M** enlarges the live north-up map. **C** changes camera, **Esc** pauses, **L** cycles automatic lights, all lights and lights off. The speaker enables engine and radio audio. Open **H → ATC radio** to preview a clearance and change radio volume or pace. All stations use a single set of locally generated calls. The in-game captions remain available with sound off.
+
+## Stand to stand
+
+1. In the planner choose two airports, routing, cruise profile and a stand. Short hops have one routing. Review named fixes, planned inbound leg headings, crossing altitudes in feet and leg distances in nautical miles. **P** reopens the chart and highlights the next fix. Starting a new flight replaces the current flight.
+2. **Start at stand** enables the full ground sequence at both ends. Jets use moving bridges at A1–A6. A7 and A8 are remote stands. Light aircraft use apron service.
+3. Ground calls first. Confirm readiness for pushback with **T**. Wait for the tug, press **T** to release the parking brake and **I** to start. Hold **B** to pause the push. Press **T** at the end to set the brake, then read back the taxi route with **T** when the tug clears.
+4. Taxi by hand. Use around 12–18% power, **Q / E** for steering and **B** for brakes. Follow Bravo toward the assigned runway. Slow before turns. The gold line on the map marks the route. Stop short of the runway. Acknowledge the line-up instruction with **T**, line up manually and stop. Tower calls automatically when the runway is clear. Press **T** to accept takeoff clearance.
+5. Increase power, rotate with **S** at the suggested speed and climb. Use **R** above 400 ft to follow the route. **R** or a flight input disconnects. The final fix at 4.2 km automatically returns control. Fly the approach, flare, landing and rollout by hand. Wait for Tower and press **T** to accept landing clearance. Aim for two red and two white lights. More red means low. More white means high.
+6. Reduce to idle and brake. For stand flights acknowledge the taxi instruction below 27 kt, exit toward the terminal, follow the map and stop at the assigned stand facing the building. Press **T** to secure the aircraft and dock. Runway starts and practice approaches finish on stopping after touchdown.
+
+Hard touchdowns are recorded in the landing analysis. Continue the rollout and review the touchdown and braking data after stopping or parking.
+
+## Air traffic and sound
+
+The controller and readbacks use the recordings in `dist/radio/tower.mp3`. Keep this file and the cue timings in `dist/radio/cues.js` together. Use **H → ATC radio** to hear a sample.
+
+On longer routes such as Nova Bay to Northstar, watch for an amber contact on the map. Traffic labels show relative altitude in hundreds of feet and an arrow for descending aircraft. ATC may issue a temporary climb when traffic crosses. Press **T** to acknowledge. Fly the climb manually or let an already engaged route autopilot follow the temporary altitude. Resume the flight plan when the controller calls traffic clear. Short routes and high terrain can prevent crossings.
+
+**H → ATC radio → Traffic crossing** previews an example. Web Audio generates turbine, piston, propeller, wind, wheel, tug and gear sounds. The cockpit muffles outside noises. The engine mix drops during radio calls.
+
+## Runway and taxiway traffic
+
+At a stand, press **M** to watch arrivals, departures and the Alpha queue. Traffic continues during pushback. Amber labels indicate runway use or a hold. On Bravo give way to crossing aircraft. Stop at the marked hold line and wait for Tower to call. **T** confirms line-up once traffic has cleared. Taxi, line up and stop manually before confirming takeoff.
+
+## Background flight
+
+The **Run in background** switch in the **H** menu is enabled by default. Close the menu before switching tabs. Flight and ATC continue, including in manual flight, and held input is cleared when leaving the tab. Press **Esc** in flight to pause. A single simulation clock handles frame callbacks, background timers and catch-up after throttling. If the browser freezes the tab, updates can wait until it resumes. Closing, discarding or reloading the tab ends the active flight.
+
+## Landing gear
+
+Press **G** in flight or click the gear indicator. The A380 takes eight seconds to extend its five gear assemblies. The 737 and A320 take six seconds, the Meridian takes four. The Skyhawk and Kestrel have fixed gear. Retraction is locked on the ground. Wait for **GEAR DOWN** before touchdown. Manual operation hands the aircraft back to the pilot. Autopilot retracts after takeoff and lowers the gear on approach.
+
+## Free camera
+
+**V** opens free camera or returns to the previous view. Drag to orbit and scroll to zoom. **Space** toggles between following the aircraft and moving independently. In the detached view, drag to look, press **W A S D** to move, **Q / E** to descend or ascend, and hold **Shift** for faster motion. The flight continues. Camera controls do not take over from autopilot. Mouse steering has been removed.
+
+## Implementation and tests
+
+Coordinates and speeds use metres and seconds internally. The HUD displays knots and feet. Flight dynamics, ATC, airframes and airport operations are simplified for play. The controller follows the planned path between climb and final. Fly missed approaches manually. It does not guarantee terrain clearance from every off-route position. Ocean reflections trace the terrain height field in a shader.
+
+Run the test suites from this directory using Node.js 24.
+
+```sh
+node tools/check-aervelys.mjs --all
+node tools/verify-fleet.mjs
+node tools/check-meshes.mjs
+node tools/check-taxi.mjs
+node tools/check-apron.mjs
+node tools/check-game.mjs
+node tools/check-radio.mjs
+```
+
+The suites cover airframe geometry, pitch and roll, route handoffs, terrain, both runway directions, pushback paths and manual controls. The game-loop suite exercises simulated radio calls, parking, manual takeoffs and landings, continuous A380 taxi, camera controls and background timing in a stub browser with the real scene graph. Inspect rendering and speech separately in a WebGL 2 browser.
+
+The Airbus A380 uses the supplied AirbusA380.obj mesh. The converted asset in `dist/a380.bin` is a gzip-compressed series of indexed meshes with original normals, door decals, moving engine fans and landing gear. The game omits hidden cabin detail and invalid faces, and adds a selectable Aervelys paint scheme. The loader uses the browser DecompressionStream API.
+
+The bundled Three.js files use the license in `dist/LICENSE`.
+# Aervelys
