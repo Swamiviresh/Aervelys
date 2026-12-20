@@ -395,13 +395,9 @@ export function surface(p,obstacles=true){
  for(let [idx,g] of islands.entries()){
  let x=(p.x-g.position.x)*current.sign,z=(p.z-g.position.z)*current.sign
  if(Math.abs(x)>8200||Math.abs(z+950)>7700)continue
- if(obstacles&&Math.abs(x)<2600&&z>=-4700&&z<=500){
- let floor=islandHeight(x,z,ports[idx])
- if(floor>=0&&Math.abs(x)>130)floor+=16
- if(floor>=0&&x< -180&&x> -490&&z< -135&&z> -1800)floor+=idx===1?91:16
- if(x>297&&x<323&&Math.abs(z+333)<14)floor=64
- if(x>372&&x<485&&z< -430&&z> -1390)floor=26
- high=Math.max(high,floor)
+ if(obstacles&&Math.abs(x)>125&&z> -2000&&z<150){
+  for(const [cx,cz,rx,rz,top] of g.userData.blocks)
+   if(Math.abs(x-cx)<=rx&&Math.abs(z-cz)<=rz)high=Math.max(high,top)
  }
  high=Math.max(high,islandHeight(x,z,ports[idx]))
  }

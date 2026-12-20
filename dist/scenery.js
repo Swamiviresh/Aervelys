@@ -83,6 +83,8 @@ export function drive(time){
  }
 }
 
+// Collision footprints follow the generated buildings. Open space between
+// blocks and the apron should never act like a solid wall.
 function town(root,index){
  const height=(x,z)=>islandHeight(x,z,ports[index])
  const {add,box,drum,finish}=instances(root),bulbs=[]
@@ -91,6 +93,7 @@ function town(root,index){
   const y=height(x,z)
   if(y<-.1)return
   const top=y+h
+  root.userData.blocks.push([x,z,w/2+1,d/2+1,top+(h>24?5:2)])
   box(0x747a7d,x,y-2.2,z,w+2,6,d+2)
   // Ground-floor shopfronts, recessed doorways and projecting awnings.
   box(0x344853,x,y+2.05,z,w+.25,3.7,d+.28)
@@ -372,6 +375,10 @@ function wood(root,index){
  root.add(grove);groves.push(grove)
 }
 export function populate(root,index){
+ root.userData.blocks=[
+  [310,-333,11,11,54],[415,-800,35,350,19],[453,-805,32,116,28],
+  ...stands.filter(s=>!s.bridge).map(s=>[407,s.z,27,51,17])
+ ]
  airport(root,index);town(root,index);wood(root,index);landmarks(root,index)
 }
 export function visibility(day,camera,quality){
@@ -413,6 +420,7 @@ export function landmarks(root,index){
   for(const [x,z] of villas){
    // A stone plinth bridges the slope, with glazing and a pool facing the bay.
    const y=Math.max(...[-16,0,16].flatMap(dx=>[-13,0,13].map(dz=>level(x+dx,z+dz))))+.35
+   root.userData.blocks?.push([x-5,z,11,12,y+7.8])
    box(0xc1b39b,x,y-2,z,34,4,28)
    box(chalk,x-5,y+3.6,z,20,7.2,22)
    box(0xc97548,x-5,y+7.4,z,22,.65,24)

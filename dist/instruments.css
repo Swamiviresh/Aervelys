@@ -103,3 +103,7 @@ body.pilot #banner{bottom:calc(var(--pad) + 19vh + 28px)}
 #radioPercent{color:var(--mint);font-weight:650}
 #sheet #voiceNote{font-size:14px;line-height:1.5;color:#c0d5df}
 #sheet .radioIntro{margin:0 0 32px}
+
+body.impact :is(#radio,#map,#gear,#routeButton,#met,#compass,#lights,#mapButton,#autoPilot,#view,#help,#inMenu,#stats){display:none!important}
+#banner[data-alert="true"]{color:#fff0cd;background:rgba(88,32,17,.92);letter-spacing:.045em}
+body.impact #banner{bottom:6vh}

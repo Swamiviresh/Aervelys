@@ -27,11 +27,11 @@ Object.assign(globalThis,{window:globalThis,onkeydown:null,onkeyup:null,onblur:n
 registerHooks({load(url,context,next){
  const module=next(url,context)
  if(url.endsWith('/world.js'))return {...module,source:String(module.source).replace('new T.WebGLRenderer({antialias:true})','{domElement:{},shadowMap:{},setPixelRatio(){},setSize(){},render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')+'\nexport {jumbo}'}
- if(url.endsWith('/main.js'))return {...module,source:String(module.source)+'\nexport {lastCall,pending,skyTraffic,traffic,p,start,mode,render,update,auto,ui,active,route,clearance,readback,ended,clock,touch,k,free,inside,lens,braking}'}
+ if(url.endsWith('/main.js'))return {...module,source:String(module.source)+'\nexport {crash,warnings,lastCall,pending,skyTraffic,traffic,p,start,mode,render,update,auto,ui,active,route,clearance,readback,ended,clock,touch,k,free,inside,lens,braking}'}
  return module
 }})
 const sim=await import('../dist/main.js')
-const {jumbo,renderer,camera}=await import('../dist/world.js')
+const {jumbo,renderer,camera,plane}=await import('../dist/world.js')
 await jumbo.load()
 assert.ok(jumbo.ready)
 const el=elements,key=code=>onkeydown({code,preventDefault(){}})
@@ -73,8 +73,28 @@ for(let n=0;n<fleet.length;n++){
 }
 sim.ui.user().model=5
 sim.start(plan(1,1),'Clear',12,false,true)
-Object.assign(sim.p,{z:-10,y:.01,vy:-1,gear:0,gearDown:false})
-sim.update(.05);assert.ok(sim.ended);assert.match(el.title.textContent,/gear not locked/)
+Object.assign(sim.p,{z:-10,y:.01,vy:-4,gear:0,gearDown:false})
+for(let j=0;j<360&&!sim.crash;j++)sim.update(1/120)
+assert.ok(sim.crash&&!sim.ended&&sim.p.v>40)
+sim.render()
+for(let j=0;j<3600&&!sim.ended;j++){sim.update(1/120);if(j%36===0)sim.render()}
+assert.ok(sim.ended);assert.match(el.title.textContent,/gear not locked/)
+assert.ok(sim.ui.user().history[0].incident.distance>100)
+assert.match(el.report.innerHTML,/underside damage/)
+// Damage to the live model must never leak into a new flight.
+sim.start(plan(1,1),'Clear',12,false,true)
+sim.render()
+const pristine=new Map()
+plane.traverseVisible(m=>{if(m.isMesh)pristine.set(m,m.geometry)})
+Object.assign(sim.p,{y:1,z:-150,roll:.58,vy:-17})
+sim.update(1/120);sim.render()
+assert.ok(!sim.ended&&sim.crash?.hit.part==='Right wing')
+assert.ok([...pristine].some(([m,geo])=>m.geometry!==geo))
+for(let j=0;j<120;j++){sim.update(1/120);if(j%6===0)sim.render()}
+assert.ok(sim.crash.report.distance>0&&Number.isFinite(camera.position.length()))
+sim.start(plan(1,1),'Clear',12,false,true)
+sim.render()
+assert.ok(!sim.crash&&[...pristine].every(([m,geo])=>m.geometry===geo))
 // A hard but gear-down touchdown is flyable until the pilot finishes rollout.
 for(const sign of [1,-1]){
  sim.start(plan(1,1,sign),'Clear',12,false,true)

@@ -42,7 +42,7 @@ function rotate(p,elevator,aileron,rudder,dt){
  if(!elevator&&Math.abs(p.pitch)<.42&&Math.abs(p.roll)<.75)p.aero=false
  if(p.freestyle||Math.abs(p.pitch)>.48||Math.abs(p.roll)>.86)p.aero=true
 }
-export function step(p,k,dt){
+export function step(p,k,dt,floor=0){
  const a=p.spec,axis=(l,r)=>Number(k.has(l))-Number(k.has(r))
  p.throttle=clamp(p.throttle+dt*.42*(axis('Equal','Minus')||axis('ArrowUp','ArrowDown')||p.stick?.power||0),0,1)
  if(p.power===0)p.throttle=0
@@ -87,5 +87,5 @@ export function step(p,k,dt){
  }
  const speed=p.aero?p.v*Math.cos(p.pitch):Math.sqrt(Math.max(0,p.v*p.v-p.vy*p.vy))
  p.x+=Math.sin(p.heading)*speed*dt;p.z-=Math.cos(p.heading)*speed*dt
- if(!p.ground&&p.y<=0){p.y=0;p.ground=true;const impact=p.vy;p.vy=0;return impact}
+ if(!p.ground&&p.y<=floor){p.y=floor;p.ground=true;const impact=p.vy;p.vy=0;return impact}
 }

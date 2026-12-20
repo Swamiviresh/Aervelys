@@ -36,7 +36,8 @@ export function aircraftSound(ctx){
  }))
  const wind=voice('bandpass'),tire=voice('lowpass'),buffet=voice('bandpass',-.15),
   hydraulics=voice('sine'),gear=voice('bandpass',.24),tug=voice([0,1,.75,.21,.54,.1,.32]),
-  pass=voice('bandpass',0,.67)
+  scrape=voice('bandpass',0,.67),pass=voice('bandpass',0,.67)
+ let previousCrash,previousContact
  let last,ground,extension,wasMoving=false,spool=0,previous=-1
  function impact(frequency,volume,seconds){
   const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),now=ctx.currentTime
@@ -46,7 +47,7 @@ export function aircraftSound(ctx){
  }
  return {
   mute(){tune(master.gain,0,.035)},
-  frame(p,mode,inside,distance,traffic,radio,time,enabled){
+  frame(p,mode,inside,distance,traffic,radio,time,enabled,crash=null){
    if(!enabled){this.mute();last=null;return}
    const a=p.spec,jet=a.jet,prop=['atr','otter'].includes(a.asset),heavy=a.wheelbase>25
    const multi=jet&&!a.agile||prop||a.name==='Meridian Twin'
@@ -70,12 +71,21 @@ export function aircraftSound(ctx){
     m.rush(360+1700*n,v*(jet?.103:.027))
    }
    const moving=p.gear>0&&p.gear<1&&extension!==p.gear
-   if(!ground&&p.ground){impact(194,.72,.68);impact(3150,.2,.42)}
+   if(crash&&(previousCrash!==crash||previousContact!==crash.contact)){
+    const force=.24+crash.energy
+    impact(205,1.12*force,.86)
+    impact(crash.hit.water?1640:4100,.46*force,crash.hit.water?2.2:.64)
+    previousContact=crash.contact
+   }
+   previousCrash=crash
+   const drag=crash&&!crash.airborne?Math.min(1,p.v/32):0
+   scrape(crash?.hit.water?1130:crash?.collapse?1760:340,drag*(.19+.065*Math.sin(time*42)))
+   if(!crash&&!ground&&p.ground){impact(194,.72,.68);impact(3150,.2,.42)}
    if(!moving&&wasMoving)impact(380,.37,.4)
    hydraulics(385+55*p.gear,moving?.012:0);gear(570,moving?.068:0)
    wind(540+air*860,(inside?.057:.086)*air**1.5)
    buffet(140+air*64,(p.stall?.32:.13)*(p.gear*.75+(p.flaps?.6:0))*air)
-   tire(60+Math.min(p.v,75)*3,p.ground?.48*Math.min(1,p.v/55):0)
+   tire(60+Math.min(p.v,75)*3,!crash&&p.ground?.48*Math.min(1,p.v/55):0)
    tug(44+5*p.v,['push','connect','disconnect'].includes(mode)?.046:0)
    let nearest=Infinity
    for(const a of traffic){

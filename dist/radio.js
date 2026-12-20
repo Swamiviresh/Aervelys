@@ -12,7 +12,13 @@ let level=Number(load('radioLevel',.85))
 if(!(level>=.1&&level<=1))level=.85
 let speed=Number(load('radioPace',load('atcVoice',{})?.speed))
 if(![.86,1,1.13].includes(speed))speed=1
-let bus
+let bus,ducked=false
+const volume=()=>level*(ducked?.22:1)
+export function duckRadio(active){
+ if(ducked===active)return
+ ducked=active
+ if(bus)bus.gain.setTargetAtTime(volume(),bus.context.currentTime,.035)
+}
 export function stopRadio(){
  generation++
  for(const source of sources){try{source.stop()}catch{}}
@@ -60,7 +66,7 @@ export async function transmit(keys,ctx,done){
   const buffer=await (bank??=loadAudio(ctx).catch(e=>{bank=null;throw e}))
   if(ticket!==generation)return
   bus=ctx.createGain()
-  bus.gain.value=level
+  bus.gain.value=volume()
   bus.connect(ctx.destination)
   let t=ctx.currentTime+.015
   click(ctx,t)
@@ -103,7 +109,7 @@ export function voiceSettings(open){
  display()
  slider.oninput=()=>{
   level=+slider.value/100
-  if(bus)bus.gain.setTargetAtTime(level,bus.context.currentTime,.015)
+  if(bus)bus.gain.setTargetAtTime(volume(),bus.context.currentTime,.015)
   save('radioLevel',level)
   display()
  }

@@ -49,7 +49,7 @@ export function record(user,flight){
  const xp=(atc?Math.round(score*(assisted?.65:1)):0)+(first?100:0)
  if(first)user.completed.push(mission)
  user.xp+=xp;user.flights++
- const entry={date:new Date().toLocaleDateString(),route:route.length?ports[route.from].code+' → '+ports[route.to].code:ports[route.to].code+' · Local',aircraft:aircraft[user.model],seconds:Math.round(seconds),result,points,score,xp,assisted,passed,mission,touch}
+ const entry={date:new Date().toLocaleDateString(),route:route.length?ports[route.from].code+' → '+ports[route.to].code:ports[route.to].code+' · Local',aircraft:aircraft[user.model],seconds:Math.round(seconds),result,points,score,xp,assisted,passed,mission,touch,incident:flight.incident}
  user.history.unshift(entry);user.history.length=Math.min(100,user.history.length)
  return entry
 }

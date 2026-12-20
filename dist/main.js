@@ -8,7 +8,10 @@ import {inputs} from './input.js'
 import {stand,atStand,pushTrack,pushStep,airportPoint,dockable,aligned,entry,holding,pavement} from './operations.js'
 import {serviceScene} from './services.js'
 import {aircraftSound} from './sound.js'
-import {transmit,stopRadio,digits,onAir} from './radio.js'
+import {strike,beginImpact,advanceImpact,excursion} from './impact.js'
+import {impactView} from './impact-view.js'
+import {warningSystem} from './warnings.js'
+import {duckRadio,transmit,stopRadio,digits,onAir} from './radio.js'
 import {minimap} from './minimap.js'
 import {lobby} from './lobby.js'
 import {missionPlan,load,save} from './career.js'
@@ -23,6 +26,8 @@ const $=id=>document.getElementById(id),k=new Set(),menu=$('menu'),call=$('call'
 let free=false,priorView='Chase'
 let auto=false,progress=0,stunt=false,expanded=false,lightMode='Auto'
 const services=serviceScene(scene,plane)
+const warnings=warningSystem(surface),effects=impactView(scene,plane,camera,surface)
+let crash=null
 let route=plan(1,1),weather='Clear',hour=12,cycle=false,wx,sector=0
 const planner=$('planner')
 function tower(i){
@@ -117,6 +122,8 @@ function say(text,action,...clips){
 }
 function reset(ground){
  timeline?.reset()
+ crash=null;effects.clear();warnings.reset();duckRadio(false)
+ document.body.classList.toggle('impact',false)
  if(free)setView('Chase')
  if(!ground&&route.length)route=plan(route.to,route.to,route.sign)
  if(!inside)camera.rotation.set(0,0,0,'YXZ')
@@ -227,8 +234,9 @@ function radio(){
 }
 call.onclick=radio
 function show(title,done=false){
+ warnings.silence();duckRadio(false)
  $('report').innerHTML=''
- if(done&&!ended)ui.finish({touch,seconds:clock,route,mission,assisted,authorized:legal&&clearance,result:title,stopped:(mode==='landing'||mode==='parked')&&p.v<.2&&!!touch})
+ if(done&&!ended)ui.finish({touch,incident:crash?.report,seconds:clock,route,mission,assisted,authorized:legal&&clearance,result:title,stopped:(mode==='landing'||mode==='parked')&&p.v<.2&&!!touch})
  $('approach').textContent=mission>=0?'Retry mission':'Restart on final approach'
  $('runway').style.display=mission>=0?'none':'flex'
  ended=done;engine?.mute();k.clear();$('title').textContent=title;$('start').hidden=done;$('start').style.display=done?'none':'flex';$('guide').style.display=done?'none':'block';menu.showModal()
@@ -286,6 +294,7 @@ $('detach').onclick=()=>{
 function enableSound(){
  if(!window.AudioContext)return
  if(!audio){audio=new AudioContext();engine=aircraftSound(audio)}
+ warnings.prepare(audio)
  audio.resume().catch(()=>{})
  sound=true
  $('wave').setAttribute('d','M16 8q4 4 0 8M19 5q7 7 0 14')
@@ -293,7 +302,7 @@ function enableSound(){
 }
 $('sound').onclick=()=>{
  if(sound){
-  engine.mute();sound=false;stopRadio()
+  engine.mute();warnings.silence();duckRadio(false);sound=false;stopRadio()
   $('wave').setAttribute('d','m16 10 5 5m0-5-5 5')
   $('sound').setAttribute('aria-pressed','false')
  }else{
@@ -304,6 +313,7 @@ $('sound').onclick=()=>{
 }
 onkeydown=e=>{
  if(menu.open||planner.open||$('sheet').open||e.metaKey||e.altKey)return
+ if(crash&&!ui.home&&!['Escape','KeyB'].includes(e.code))return
  if(e.code==='KeyH'&&!e.repeat){k.clear();ui.drawer();return}
  if(e.code==='KeyG'&&(e.shiftKey||ui.home)&&!e.repeat){k.clear();ui.settings();return}
  if(ui.home){if(e.code==='KeyP')$('free').click();return}
@@ -326,8 +336,23 @@ onkeydown=e=>{
  takeControl();e.preventDefault();k.add(e.code);active=true}
 }
 onkeyup=e=>k.delete(e.code)
+function collide(hit,local){
+ crash=beginImpact(p,hit,local,wx.wet)
+ auto=false;active=true;mode='impact';lastCall=[];pending='';call.disabled=true
+ stopRadio();warnings.reset();duckRadio(false);setView('Chase')
+ document.body.classList.toggle('impact',true)
+}
 function update(dt){
  clock+=dt;wx=climate(weather,hour,cycle,clock)
+ if(crash){
+  // Keep traffic moving during the incident, without another clearance.
+  traffic=contacts(clock)
+  if(sector)traffic=traffic.map(a=>({...a,x:a.x+route.x,z:a.z-sector}))
+  if(stunt)traffic=[]
+  else traffic.push(...groundFlow.step(dt,p,mode),...skyTraffic.step(p,clock,false,point=>surface(point,false)).planes)
+  if(advanceImpact(crash,p,dt,surface,k.has('KeyB')||p.stick?.brake))show(crash.report.reason,true)
+  return
+ }
  if(mode==='cruise'&&route.length+p.z<=handoff){
   auto=false;p.pitchRate=0;sector=route.length;mode='arrival'
   groundFlow=apronTraffic(route,mode,true);holdFor=''
@@ -398,26 +423,27 @@ function update(dt){
  }
  let impact
  if(auto)assist(p,route,wx,dt,skyTraffic.conflict?.accepted?skyTraffic.conflict.target:null)
- else impact=step(p,braking?new Set([...k,'KeyB']):k,dt)
+ else step(p,braking?new Set([...k,'KeyB']):k,dt,-Infinity)
  if(!p.ground){p.x+=wx.wind*dt;p.vy+=wx.wet*Math.sin(clock*2.27)*.64*dt}
- if(traffic.some(a=>Math.hypot(a.x-p.x,a.y-p.y,a.z-p.z)<(a.surfaceJet?17+Math.min(p.spec.nose,25):10)))return show('Aircraft collision',true)
- if(p.ground&&mode==='departure'&&p.v>1&&occupied(traffic)){legal=false;flash('Runway occupied · Brake now')}
  const a=airportPoint(route,p,!!sector)
+ const hit=strike(p,a,surface,traffic)
+ if(hit&&!hit.landing)return collide(hit,a)
+ if(hit?.landing){
+  impact=p.vy;p.y=0;p.ground=true;p.vy=0;p.stall=false
+ }
+ warnings.check(p,route,mode,clock,sound&&!timeline?.catchingUp&&!timeline?.away,wx)
+ if(p.ground&&mode==='departure'&&p.v>1&&occupied(traffic)){legal=false;flash('Runway occupied · Brake now')}
  if(p.ground){
   if(p.taxi||mode==='landing'&&route.gate){
-   if(a.x>375||a.x>298&&a.x<322&&Math.abs(a.z+333)<14)return show('Ground obstacle',true)
-   if(a.x< -42||a.z>110||a.z< -2010)return show('Outside airport',true)
+   if(a.x>375||a.x< -42||a.z>110||a.z< -2010)return collide(excursion(p,a),a)
    if(!pavement(a))p.v=Math.max(0,p.v-dt*.52)
    if(mode==='taxiOut'&&a.x<49){legal=false;return show('Runway incursion · Hold short for clearance',true)}
    if(mode==='lineup'&&aligned(p)&&p.v<1){mode='departure';braking=true;runwayCall()}
-  }else if(Math.abs(a.x)>26||a.z>10||a.z< -1910)return show('Off runway',true)
+  }else if(Math.abs(a.x)>26||a.z>10||a.z< -1910)return collide(excursion(p,a),a)
  }
- if(!p.ground&&p.y<surface(p))return show('Terrain collision',true)
  const east=ports[route.from].east+(route.sign<0?1900:0)-p.z*route.sign,north=ports[route.from].north-p.x*route.sign
  if(Math.abs(north)>58000||Math.abs(east)>103000||p.y>20500)return show('Outside Asteria airspace',true)
  if(impact!==undefined){
-  if(Math.abs(a.x)>26||a.z>4||a.z< -1900)return show('Off runway',true)
-  if(p.gear!==1||!p.gearDown)return show('Landing gear not locked · Try again',true)
   pending='';touch=touchdown(p,route,impact,clock,clearance,crossing)
   mode='landing';p.pitchRate=0
   p.roll=0;p.pitch=Math.max(0,Math.min(p.pitch,.075))
@@ -524,12 +550,13 @@ function render(dt=1/60){
   atmosphere(climate('Clear',15.6,false,t),t);draw();return
  }
 
- services(p,route,!!sector,mode,progress,lightMode,wx,clock)
+ services(p,route,!!sector,mode,progress,crash?'Off':lightMode,wx,clock)
  animateFlight(p,k,traffic,clock);plane.visible=!inside
  plane.position.set(p.x,p.y+p.spec.eye,p.z);plane.rotation.set(p.pitch,-p.heading,-p.roll,'YXZ')
- shadow.visible=!renderer.shadowMap.enabled&&p.y<20&&(p.ground||p.z+sector<0&&p.z+sector>-1900);shadow.position.set(p.x+p.y*.55,.22,p.z+p.y*.28)
+ shadow.visible=!crash&&!renderer.shadowMap.enabled&&p.y<20&&(p.ground||p.z+sector<0&&p.z+sector>-1900);shadow.position.set(p.x+p.y*.55,.22,p.z+p.y*.28)
  const ang=p.heading
- if(free)lens.frame(plane.position,dt)
+ if(crash)effects.frame(crash,p,ended||!ready()?0:dt,wx.wet)
+ else if(free)lens.frame(plane.position,dt)
  else if(inside){
   camera.position.copy(plane.position).add(vec.fromArray(p.spec.deck??[0,p.spec.jet?1.2:.64,p.spec.jet?-15:-.65]).applyQuaternion(plane.quaternion))
   camera.quaternion.copy(plane.quaternion);camera.rotateX(-.095)
@@ -568,7 +595,7 @@ function render(dt=1/60){
  Array.from($('scale').children).forEach((el,i)=>{let a=Math.floor(heading/5)*5+(i-6)*5;el.style.left=160+(a-heading)*6+'px';el.textContent=a%10?'╷':(({0:'N',90:'E',180:'S',270:'W'})[(a+360)%360]??(a+360)%360)+'\n│'})
  ;[fmt(p.v*1.944),fmt(p.y*3.281),fmt(p.vy*19.685)*10,fmt(p.throttle*100),p.flaps?20:0,fmt(p.pitch/rad)].forEach((v,i)=>$('n'+i).textContent=v)
  $('marker').hidden=true
- let msg=hint(g)
+ let msg=crash?'':hint(g)
  const label=gearLabel(p),warn=gearWarning(p)
  const gear=$('gear')
  $('gearText').textContent='GEAR '+label.toUpperCase()
@@ -581,8 +608,13 @@ function render(dt=1/60){
  $('autoPilot').setAttribute('aria-disabled',String(!auto&&(mode!=='cruise'||mission>=5||!canEngage(p,route))))
  $('lights').style.opacity=lightMode==='Off'?'.48':'1'
 
+ if(!ready())warnings.silence()
+ duckRadio(warnings.speaking)
+ if(warnings.banner)msg=warnings.banner
+ if(crash)msg=crash.report.reason+' · '+(crash.airborne?'Airborne':Math.round(crash.report.distance)+' m')
+ $('banner').setAttribute('data-alert',String(!!warnings.banner||!!crash))
  $('banner').hidden=!msg;$('banner').textContent=msg
- engine?.frame(p,mode,inside,camera.position.distanceTo(plane.position),traffic,onAir(),clock,sound&&active&&!menu.open&&!planner.open&&!ui.paused&&!ended)
+ engine?.frame(p,mode,inside,camera.position.distanceTo(plane.position),traffic,onAir()||warnings.speaking,clock,sound&&active&&ready()&&!ended,crash)
 }
 reset(false)
 const poll=inputs(ready,code=>onkeydown({code,preventDefault(){}}))
@@ -592,7 +624,7 @@ timeline=simulationClock({
  background:()=>ui.background,
  update,
  idle:dt=>moveGear(p,dt),
- release(){k.clear();p.stick=null;lens.clear()},
+ release(){k.clear();p.stick=null;lens.clear();warnings.silence();duckRadio(false)},
  pause:()=>show('Flight paused')
 })
 let prev=0,frames=0,lastFPS=0

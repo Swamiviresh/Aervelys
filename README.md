@@ -28,6 +28,12 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Hard touchdowns are recorded in the landing analysis. Continue the rollout and review the touchdown and braking data after stopping or parking.
 
+## Impacts and warnings
+
+A gear-down, aligned runway touchdown remains under your control up to a simulated descent rate of 9 m/s, provided the airframe clears the ground. A strike, gear collapse, runway excursion or water landing starts a separate impact sequence. **B** still brakes intact wheels on land. After the aircraft stops, the report records the first contact, speed, descent rate, attitude, damage and distance travelled. The flight log also retains any earlier runway touchdown. These are gameplay approximations.
+
+All aircraft share the cockpit warning channel. The speaker button mutes all audio. Urgent warnings interrupt lower-priority calls and temporarily reduce radio volume. On final, rain and mist use “100 above” at 300 ft and “Minimums” at 200 ft. Jets with power above 12% get a “Retard” call at 20 ft. Keep the 24 kHz recording in `dist/radio/alerts.wav` with its cue index in `dist/radio/alerts.js`. Fifteen calls come from the supplied recording. Bank angle, stall, sink rate, too low gear, overspeed, 500 and 100 were synthesized to match it.
+
 ## Air traffic and sound
 
 The controller and readbacks use the recordings in `dist/radio/tower.mp3`. Keep this file and the cue timings in `dist/radio/cues.js` together. Use **H → ATC radio** to hear a sample.
@@ -65,6 +71,8 @@ node tools/check-meshes.mjs
 node tools/check-taxi.mjs
 node tools/check-apron.mjs
 node tools/check-game.mjs
+node tools/check-impact.mjs
+node tools/check-landmarks.mjs
 node tools/check-radio.mjs
 ```
 

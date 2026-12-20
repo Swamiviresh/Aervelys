@@ -33,8 +33,12 @@ export function rollout(t,p,r,clock,braking){
 const fpm=t=>Math.round(-196.85*t.sink)
 const direction=(n,unit)=>Math.abs(n)<.05?'Centred':Math.abs(n).toFixed(1)+unit+(n<0?' left':' right')
 export function analysis(e,log=false){
- const t=e.touch
- if(!t)return log?'':'<p>No runway touchdown recorded</p>'
+ const t=e.touch,c=e.incident
+ const safe=value=>String(value).replace(/[<>&]/g,'')
+ const incident=c?'<details class="debrief"'+(log?'':' open')+'><summary>'+safe(c.damage)+' · '+safe(c.part)+'</summary>'+
+  '<p>'+Number(c.speed)+' kt · '+Number(c.sink)+' fpm down · '+Number(c.pitch)+'° pitch · '+Number(c.bank)+'° bank</p>'+
+  '<p>'+Math.round(c.distance)+' m from first contact · '+safe(c.type)+'</p></details>':''
+ if(!t)return incident||(log?'':'<p>No runway touchdown recorded</p>')
  const grade=t.hard||t.sink< -3.6?'Hard landing':t.sink< -2?'Firm landing':t.sink< -1?'Normal landing':'Soft landing'
  const brief=grade+' · '+fpm(t)+' fpm descent · '+Math.round(t.speed)+' kt'
  const row=(name,value)=>'<div class="line"><span>'+name+'</span><b>'+value+'</b></div>'
@@ -55,5 +59,5 @@ export function analysis(e,log=false){
   rows.push(['Runway overrun',t.brake==null?'No wheel braking':'Brake earlier'])
  const detail=rows.map(a=>row(...a)).join('')+(t.issues||[]).map(s=>'<p>'+s+'</p>').join('')
  const breakdown='<small>Softness '+e.points[0]+'/35 · Center '+e.points[1]+'/25 · Speed '+e.points[2]+'/20 · ATC '+e.points[3]+'/20</small>'
- return '<details class="debrief"'+(log?'':' open')+'><summary>'+brief+'</summary>'+detail+breakdown+'</details>'
+ return incident+'<details class="debrief"'+(log?'':' open')+'><summary>'+brief+'</summary>'+detail+breakdown+'</details>'
 }
