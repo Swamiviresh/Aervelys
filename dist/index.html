@@ -1,0 +1,78 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>AERVELYS • Asteria Islands</title>
+<meta name="application-name" content="Aervelys">
+<meta name="description" content="Fly Aervelys 21 through the Asteria Islands. Plan routes, talk to air traffic control and practice landings at nine airports.">
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/CabinetGrotesk-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Cabinet Grotesk";font-weight:100 900;font-display:swap;src:url("fonts/CabinetGrotesk-Variable.woff2") format("woff2")}
+html,input,select,textarea,option,button,kbd,code,pre,svg text,dialog{font-family:"Cabinet Grotesk",sans-serif}
+body{font-variant-numeric:tabular-nums}
+
+*{box-sizing:border-box}body{margin:0;background:#113245;color:white;font:14px Cabinet Grotesk;overflow:hidden;user-select:none}canvas{position:fixed;inset:0;z-index:-2}body:before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(#05243c55,transparent 22%,transparent 70%,#04243870);pointer-events:none}
+header,footer,.line,nav,button,.brand{display:flex;align-items:center;gap:10px}header,footer{position:absolute;left:3%;right:3%;justify-content:space-between;top:4%}footer{top:auto;bottom:4%;align-items:flex-end}
+.brand{font:bold italic 24px Cabinet Grotesk;letter-spacing:2.5px}.brand svg{width:43px;color:#adffdd}button,.glass,dialog{border:1px solid #dbffff38;background:#062033cf;backdrop-filter:blur(15px);border-radius:15px;color:white;box-shadow:0 5px 18px #06203417}
+button{justify-content:center;font:600 13px Cabinet Grotesk;cursor:pointer;padding:0 14px;height:43px;border-radius:12px}button:hover{background:#234a60}button svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}button:has(svg:only-child){width:43px;padding:0}
+#compass{position:absolute;left:50%;transform:translateX(-50%);text-align:center;width:320px;font:600 12px Cabinet Grotesk;text-shadow:0 1px 4px #1238;top:0}#scale{position:relative;overflow:hidden;height:32px;mask-image:linear-gradient(90deg,transparent,black 18% 82%,transparent)}#scale i{position:absolute;transform:translateX(-50%);font-style:normal;white-space:pre}#hdg{font:600 16px Cabinet Grotesk;color:#adffdd;background:#092f42;padding:4px 12px;border-radius:7px}
+#radio{width:330px;padding:18px 20px}.line{justify-content:space-between}small,label{font:600 11px Cabinet Grotesk;letter-spacing:1.4px;color:#bbd3df}b{color:#a6ffdb}#msg{line-height:1.55;margin:12px 0 16px}#call,#start{background:#a6ffdb;color:#092c37;width:100%;border:0}#call:hover,#start:hover{background:white}kbd{border:1px solid #90adba88;border-radius:5px;padding:3px 6px;font:600 12px Cabinet Grotesk}
+#stats{display:flex;padding:18px 0}#stats div{padding:0 clamp(13px,1.7vw,34px);border-right:1px solid #ceeaff30}#stats div:last-child{border:0}strong{display:block;font:500 clamp(21px,2.1vw,35px) Cabinet Grotesk;font-variant-numeric:tabular-nums}em{font:500 11px Cabinet Grotesk;color:#bdd4de;margin-left:4px}
+#banner,#marker{position:absolute;left:50%;transform:translateX(-50%);font:600 12px Cabinet Grotesk;padding:8px 14px;border-radius:9px;white-space:nowrap}#banner{bottom:23%;color:#ffdf98}#marker:after{content:'';position:absolute;left:50%;top:100%;height:24px;border-left:1px solid white}#marker{pointer-events:none}dialog{padding:26px;width:min(410px,95vw);background:#082739f5}dialog::backdrop{background:#06182666}h2{margin:0 0 16px}dialog .line{margin:12px 0}dialog button{width:100%;margin-top:10px}#nose{position:absolute;bottom:0;width:100%;height:19%;border-radius:50% 50% 0 0;background:linear-gradient(#283e49,#0b1922 25%);border-top:7px solid #4c626f;z-index:-1}
+@media(max-width:960px){#compass{top:56px;width:220px}footer{flex-direction:column;align-items:center}#radio{width:min(480px,100%);padding:10px 14px}#msg{margin:6px 0}#stats{padding:9px 0}#stats div{padding:0 8px}label{font-size:9px}nav{gap:4px}nav span,.brand span{display:none}#banner{bottom:36%}strong{font-size:17px}em{font-size:9px}footer{bottom:2%}}
+
+.debrief{margin:1rem 0;border-top:1px solid #ffffff32;padding:.85rem 0;font-variant-numeric:tabular-nums}
+.debrief summary{cursor:pointer;color:#acffe0;font-weight:600;margin-bottom:.6rem}
+.debrief .line{font-size:.92rem;line-height:1.55;gap:.4rem;color:#d6e1ea}
+.debrief b{color:white;font-weight:500;text-align:right}
+.debrief p{font-size:.94rem;line-height:1.35;margin:.65rem 0;color:#ffdaa1}
+.debrief small{display:block;margin-top:.75rem}
+@media(max-width:600px){#home .brand,.brand{font-size:clamp(15px,4vw,21px);letter-spacing:1.2px;gap:6px}.brand svg{width:32px}}
+</style><link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="instruments.css">
+<body class="lounge"><section id=home>
+<div class=topline>
+<div class=line><button id=hamburger aria-label="Open menu" title="Menu (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5H23M1 12H23M1 19H23"/></svg></button><div class=brand><svg viewBox="0 0 46 34" fill="currentColor"><path d="M0 30 29 2 44 30H33L26 15 11 30Z"/><path fill="white" d="M17 30 26 21 30 30Z"/></svg>AERVELYS</div></div>
+<button id=profile><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><span><span id=pilotName></span><small id=rank></small></span></button></div>
+<main><div class=eyebrow>ASTERIA ISLANDS</div><h1>Free flight</h1>
+<p>9 airports &nbsp; / &nbsp; 72 routes &nbsp; / &nbsp; 21 aircraft &amp; variants</p>
+<button id=free>Plan a flight <span><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 3v16M15 5v16"/></svg></span></button>
+<button id=quick>Practice landing <span><svg viewBox="0 0 24 24"><path d="M2 20h20M3 6l1 5 15 5c3 1 4-2 1-3l-5-2-4-8-2-1 1 8-5-2z"/></svg></span></button>
+<button id=stunts>Stunt flight <span><svg viewBox="0 0 24 24"><path d="M2 18C26 17 22 3 13 3 2 3 5 22 22 19"/></svg></span></button>
+<div id=storageNote></div></main>
+<div class=homeFoot>
+<div class=line><button id=prevAir aria-label="Previous aircraft">Prev</button><button id=hangar><span><small>HANGAR</small><span id=model></span></span></button><button id=nextAir aria-label="Next aircraft">Next</button></div>
+<div class=line><button id=career>Career <b id=progress></b></button><button id=log>Flight log</button></div>
+</div></section>
+<dialog id=sheet aria-labelledby=sheetTitle><div class="line drawerHead"><button id=backSheet aria-label="Back to menu">Menu</button><h2 id=sheetTitle></h2><button id=closeSheet aria-label="Close">×</button></div><div id=content></div></dialog>
+<button id=modelStatus hidden role=status></button><span id=fps hidden></span>
+<header><div class=line><button id=inMenu aria-label="Open menu" title="Menu (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5H23M1 12H23M1 19H23"/></svg></button><div class=brand><svg viewBox="0 0 46 34" fill="currentColor"><path d="M0 30 29 2 44 30H33L26 15 11 30Z"/><path fill="white" d="M17 30 26 21 30 30Z"/></svg><span>AERVELYS</span></div>
+</div><div id=compass><div id=scale></div><span id=hdg>090°</span></div>
+<nav><button id=lights title="Exterior lights (L)" aria-label="Exterior lights"><svg viewBox="0 0 24 24"><path d="M13 5Q24 6 22 14Q21 19 13 19Q10 12 13 5M2 8l6-2M2 13l6-2M2 18l6-2"/></svg></button><button id=autoPilot aria-pressed=false title="Autopilot (R)" aria-label="Autopilot">AP</button><button id=mapButton title="Expand map (M)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 19 5M6 14h1"/></svg><span>Map</span></button><button id=sound title="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id=wave d="m16 10 5 5m0-5-5 5"/></svg></button>
+<button id=view title="Cycle view (C) · Free camera (V)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg><span id=cam>Chase</span></button>
+<button id=help title="Controls"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 9h.1M9 9h.1M13 9h.1M18 9h.1M5 12h.1M9 12h.1M13 12h.1M18 12h.1M8 15h8"/></svg><span>Controls</span></button>
+<button id=pause title="Pause (Esc)"><svg viewBox="0 0 24 24" style="stroke-width:4"><path d="M8 5v14M16 5v14"/></svg></button></nav></header>
+<button id=routeButton title="Plan flight (P)"><svg viewBox="0 0 24 24"><path d="M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3ZM9 2v17M15 5v17"/></svg><span id=routeText></span><kbd>P</kbd></button>
+<div id=met></div>
+<button id=gear title="Landing gear (G)" aria-label="Landing gear">
+<svg viewBox="0 0 24 24"><path d="M5 3h14M12 3v10M6 3l6 7 6-7"/><circle cx="12" cy="17" r="4"/></svg><i></i><span id=gearText></span><kbd>G</kbd></button>
+<div id=freeTools hidden><span id=freeHint></span><button id=detach></button><button id=exitFree title="Leave free camera (V)">Exit <kbd>V</kbd></button></div>
+<dialog id=planner>
+<div class=line><small><b>ASTERIA &nbsp; / &nbsp; REGIONAL FLIGHTS</b></small><button id=closePlan aria-label="Close">×</button></div>
+<h2>Flight plan</h2>
+<svg id=chart viewBox="0 0 450 200" role=img aria-label="Asteria route chart"></svg><div class="pair airports"><label>FROM<select id=origin></select></label><button id=swap aria-label="Swap airports">Swap</button><label>TO<select id=dest></select></label></div>
+<div class=pair><label>ROUTING<select id=via><option value=0>Standard</option><option value=-1>North via POLAR</option><option value=1>South via SOLAR</option></select></label><label>CRUISE<select id=level><option value=0>Standard</option><option value=1>Higher</option><option value=2>Highest</option></select></label></div>
+<p id=brief></p><div id=legs></div><p id=summary></p>
+<div class=pair><label>WEATHER<select id=wx><option>Clear</option><option>Auto</option><option>Mist</option><option>Rain</option></select></label><label>LOCAL TIME<select id=tod><option value="12">Noon</option><option value="6">Dawn</option><option value="18">Sunset</option><option value="23">Night</option></select></label></div>
+<label class=line>12-minute day/night cycle<input id=cycle type=checkbox></label>
+<label>STAND<select id=stand></select></label>
+<button id=gate>Start at stand</button><button id=fly>Start on runway</button><button id=finalOnly>Practice destination approach</button>
+<p>ATC calls automatically. Press T to reply and confirm clearance. Steer with Q and E. Take off and land by hand. R follows the route above 400 ft until the final approach fix.</p>
+</dialog>
+<div id=nose hidden></div><div id=marker class=glass></div><div id=banner class=glass hidden></div>
+<footer><section id=map class=glass title="Expand map (M)"><canvas id=scope aria-label="Live navigation and ground map"></canvas></section>
+<section id=deck><canvas id=att aria-label="Primary flight display"></canvas>
+<div id=switches><div class=line><small>POWER</small><b id=pct></b></div><input id=power type=range min=0 max=100 aria-label="Throttle">
+<button id=flap></button><button id=brake>BRAKE</button></div></section><section id=stats class=glass></section><section id=radio class=glass><div class=line><small><b id=station>● NOVA TOWER</b></small><small id=freq>118.70 MHz</small></div><div id=msg></div><button id=call></button></section></footer>
+<dialog id=menu><h2 id=title></h2><div id=report></div><button id=start>Resume flight</button><button id=toHome>Main menu</button><button id=pauseGraphics>Graphics</button><button id=replan>Plan new flight</button><button id=approach>Restart on final approach</button><button id=runway>Start on runway 09</button><div id=guide></div></dialog>
+<script type=module>
+ // Paint runway signs and aircraft lettering only after the webfont is ready.
+ try{await document.fonts.load('600 16px "Cabinet Grotesk"')}catch{}
+ await import('./main.js')
+</script></html>

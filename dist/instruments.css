@@ -1,0 +1,105 @@
+/* The three instrument groups stay at the edges of the windshield. */
+body{--pad:clamp(14px,2.15vw,35px);--glass:linear-gradient(128deg,#071f30ec,#0b2335c9);--mint:#a4ffdb;--face:Cabinet Grotesk}
+body:not(.lounge) header{padding:12px var(--pad) 34px}
+header nav{gap:13px}header nav span{display:none}
+header nav button,header nav button:has(svg:only-child){min-width:26px;height:35px}
+header nav button[aria-pressed=true]{color:var(--mint)}
+#autoPilot[aria-disabled=true]{opacity:.55}
+body header #compass{top:16px}
+#routeButton,#met,#gear,.glass,.pilot #radio{background:var(--glass);border:1px solid #e2ffff25;box-shadow:0 3px 16px #02172212;backdrop-filter:blur(13px);border-radius:10px}
+body #routeButton,body #met,body #gear{left:var(--pad);padding:0 10px;height:29px;gap:7px;font:600 11px var(--face);letter-spacing:0}
+body #routeButton{top:59px;color:var(--mint)}
+#routeButton svg,#gear svg{width:15px}
+#routeButton kbd,#gear kbd{display:none}
+body #met{top:96px;line-height:27px;background:#09233599}
+body #gear{top:133px}
+body:not(.lounge) footer,body.pilot:not(.lounge) footer{display:contents}
+body:not(.pilot) #map,body.pilot #map{
+ position:fixed;left:var(--pad);bottom:var(--pad);top:auto;width:clamp(170px,15vw,235px);
+ padding:0;display:block;overflow:hidden;cursor:zoom-in;border-radius:13px;
+ border:1px solid #ccefff64;box-shadow:0 3px 17px #02182336;z-index:2
+}
+body.expanded #map,body.expanded.pilot #map{width:min(640px,68vw,78vh);cursor:zoom-out;z-index:5}
+body #map #scope{width:100%;height:auto;border:none;box-shadow:none;outline:none;max-height:none;border-radius:0}
+body #stats,body.pilot #deck{position:fixed;left:50%;bottom:var(--pad);transform:translateX(-50%);padding:10px 1px;gap:0;align-items:center;justify-content:center}
+body #stats div{padding:0 clamp(9px,1.03vw,17px);border-color:#d7f6ff29}
+#stats label{font:600 10px var(--face);letter-spacing:.08em;color:#abc3d0}
+#stats strong{font:600 clamp(15px,1.26vw,20px) var(--face);margin-top:4px;white-space:nowrap}
+#stats em{font:500 10px var(--face);color:#c1dae4;margin-left:4px}
+#stats div:nth-child(-n+2) strong{color:var(--mint)}
+body #banner,body.pilot #banner{position:fixed;top:auto;bottom:calc(var(--pad) + 72px);font:550 12px Cabinet Grotesk;color:#ffe5ad;padding:6px 12px;max-width:53vw;white-space:normal;text-align:center;pointer-events:none;width:max-content}
+body #radio,body.pilot #radio{position:fixed;bottom:var(--pad);right:var(--pad);width:clamp(230px,20vw,300px);display:block;padding:12px 14px 7px;background:var(--glass)}
+#radio .line{gap:4px}#radio small{font:600 10px var(--face);letter-spacing:0}
+body #msg,body.pilot #msg{margin:7px 0 8px;font-size:12px;line-height:1.4;display:block;color:#f3f9fd}
+body #radio #call{justify-content:space-between;color:var(--mint);border:0;border-radius:0;border-top:1px solid #ffffff26;font:600 13px Cabinet Grotesk;width:100%;height:32px;background:none;padding:5px 0 0;box-shadow:none;backdrop-filter:none}
+#radio #call:hover{color:white}
+#call kbd{border:1px solid #baf1f359;color:inherit;padding:1px 5px;font:600 11px var(--face)}
+body.pilot #deck{display:flex;width:clamp(300px,28vw,430px);gap:10px;padding:8px 12px;background:#0c1f2dda;border-radius:12px;backdrop-filter:blur(12px)}
+body.pilot #att{width:52%;height:auto;max-height:19vh;box-shadow:none;outline:none}
+body.pilot #switches{width:40%;background:none;padding:2px;border:0;gap:6px}
+#switches button{height:27px;font-size:11px}
+body.pilot #banner{bottom:calc(var(--pad) + 19vh + 28px)}
+.pilot #mapButton{display:flex}
+#freeTools{right:var(--pad);top:60px}
+#planner .pair{margin:11px 0;gap:10px}
+#planner select{margin:2px 0 0;font-size:13px;min-height:27px;padding:6px 16px 6px 0}
+#planner #chart{max-height:18vh}
+#planner #summary,#planner p,#planner #brief{font-size:12px;margin:8px 0}
+#planner #gate{color:var(--mint);margin-top:10px;font-weight:600}
+#planner #fly,#planner #finalOnly,#planner #gate{background:none;min-height:38px;height:auto;padding:8px 0;justify-content:flex-start;border-bottom:1px solid #d2f5fc33}
+#legs table{border-collapse:collapse;width:100%;font:500 12px var(--face);font-variant-numeric:tabular-nums}
+#legs td,#legs th{padding:4px 0;text-align:right}
+#legs th{color:#9db8c8;font-size:10px;letter-spacing:.08em;border-bottom:1px solid #daefff38}
+#legs td:first-child,#legs th:first-child,#legs td:nth-child(2),#legs th:nth-child(2){text-align:left}
+#legs td:first-child{color:var(--mint)}
+#legs .nextLeg td{color:#ffd690}
+@media(max-width:1100px){
+ body #radio,body.pilot #radio{bottom:auto;top:60px;width:233px}
+ .freeCam #radio,.pilot.freeCam #radio{top:108px}
+ body #stats,body.pilot #deck,body #banner,body.pilot #banner{left:58%}
+ body #map,body:not(.pilot) #map,body.pilot #map{width:155px}
+ body.expanded:not(.pilot) #map,body.expanded.pilot #map{width:min(620px,90vw,83vh)}
+ header #scale{display:none}
+}
+@media(max-width:800px){
+ header .brand{display:none}
+ body header #compass{left:25%;right:auto;transform:translateX(-50%)}
+ body #stats,body.pilot #deck,body #banner,body.pilot #banner{left:62%}
+ body #stats div{padding:0 7px}#stats strong{font-size:14px}#stats em{font-size:9px}
+ body #radio,body.pilot #radio{width:214px;padding:8px 10px}
+ #freq{display:none}
+}
+@media(max-width:620px){
+ header nav{gap:6px;width:auto}header nav button:has(svg:only-child),header nav button{min-width:23px}
+ body #stats,body.pilot #deck,body #banner,body.pilot #banner{left:50%;max-width:96vw}
+ body #stats div{padding:0 6px}#stats strong{font-size:13px}#stats div:nth-child(5),#stats em,#routeButton svg{display:none}
+ body #map,body:not(.pilot) #map,body.pilot #map{width:136px;bottom:128px}
+ body.pilot #map{bottom:calc(19vh + 90px)}
+ body #radio,body.pilot #radio{top:auto;bottom:128px;max-width:52vw}
+ body.pilot #radio{bottom:calc(19vh + 90px)}
+ body.expanded #map{left:4vw}
+ body header #compass{top:64px;right:var(--pad);left:auto;transform:none}
+ body #banner{bottom:79px}
+ #freeTools{top:100px}
+ #met{display:none}
+ body #gear{top:98px}
+}
+@media(max-height:510px){
+ body #radio,body.pilot #radio{top:50px;right:10px;bottom:auto;width:194px}
+ body #map,body:not(.pilot) #map,body.pilot #map{bottom:10px;width:119px}
+ body #gear{top:94px}body #met{display:none}
+ body #stats,body #banner,body.pilot #deck,body.pilot #banner{left:56%}
+ #freeTools{top:7px;right:44%}
+ body #msg{font-size:11px}
+}
+@media(min-width:801px) and (min-height:511px){
+ body.expanded:not(.pilot) #map,body.expanded.pilot #map{bottom:calc(var(--pad) + 118px);width:min(590px,64vw,68vh)}
+ body.pilot.expanded #map{bottom:calc(var(--pad) + 19vh + 75px);width:min(590px,65vw,62vh)}
+}
+#radio #call:disabled{cursor:default;opacity:.75}
+
+#sheet #returnHangar{position:sticky;bottom:0;z-index:1;background:#102939f2;color:#9affdc;padding:14px 12px}#sheet details{padding:14px 0}#sheet summary{cursor:pointer}#sheet details a{color:#a4ffdb}#sheet button[id^=air][aria-pressed=true]{color:#a4ffdb}
+#sheet #radioLevel{width:100%;cursor:pointer;margin:0 0 24px}
+#radioPercent{color:var(--mint);font-weight:650}
+#sheet #voiceNote{font-size:14px;line-height:1.5;color:#c0d5df}
+#sheet .radioIntro{margin:0 0 32px}

@@ -1,0 +1,232 @@
+#deck{display:none}#scope,#att{position:static;z-index:auto;display:block;border-radius:8px;outline:5px solid #070f15;box-shadow:0 0 0 7px #425463}
+#scope{width:100%;height:auto}
+#map{position:absolute;top:16%;left:3%;padding:10px;width:clamp(155px,15vw,224px)}
+#map[hidden]{display:none}
+#nose{display:none}
+.pilot #stats,.pilot #compass,.pilot #mapButton{display:none}
+.pilot footer{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.42fr) minmax(125px,.8fr) minmax(240px,1.33fr);background:linear-gradient(172deg,#354653,#182831 42%,#0d171e);border-radius:6vw 6vw 0 0;border-top:9px solid #0a171e;box-shadow:0 -4px 0 #49606c,0 -10px 15px #11263252;left:0;right:0;bottom:0;padding:2.4vh 4vw;gap:2vw;align-items:center}
+.pilot #deck{display:contents}.pilot #map{position:static;display:block;width:100%;background:none;box-shadow:none;border:0;padding:0}
+.pilot #att,.pilot #scope{max-height:26vh;width:100%;object-fit:contain;background:#071722}
+#switches{background:#101e27;border:2px solid #42515c;padding:13px;border-radius:10px;display:grid;gap:11px}
+#switches button{height:34px;width:100%;background:#263946;font:600 12px Cabinet Grotesk}
+#power{width:100%;min-width:0;accent-color:#8bffcd;cursor:pointer}
+.pilot #radio{width:100%;padding:14px;border-radius:10px;background:#0b1923}
+.pilot #banner{bottom:34vh}
+.pilot:after{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(101deg,transparent 7%,#334855 7.15%,#142631 8%,#0b171e 9%,transparent 9.15%),linear-gradient(-101deg,transparent 7%,#334855 7.15%,#142631 8%,#0b171e 9%,transparent 9.15%);pointer-events:none}
+@media(max-width:960px){.pilot footer{grid-template-columns:1fr 1.4fr .9fr;padding:14px 3vw;gap:12px}.pilot #radio{grid-column:1/-1;padding:7px 10px;display:grid;grid-template-columns:1fr 140px;gap:5px;align-items:center}.pilot #radio .line{display:none}.pilot #msg{font-size:12px}.pilot #banner{bottom:44%}#switches{gap:4px;padding:4px}#switches button{font-size:10px;padding:0;height:27px}#switches small{font-size:9px}#map{top:23%;width:145px}}
+@media(max-height:650px){.pilot #radio{font-size:11px;padding:6px}.pilot #radio small{font-size:9px}.pilot #msg{margin:3px}#switches{gap:2px;padding:3px}.pilot #banner{top:20%;bottom:auto}}
+#routeButton,#met{position:absolute;left:3%;top:calc(4% + 56px)}
+#routeButton{height:38px;letter-spacing:.6px;font:600 13px Cabinet Grotesk;color:#bcffe3}
+#met{top:calc(4% + 102px);font:600 12px Cabinet Grotesk;text-shadow:0 1px 4px #062033;background:#09243890;padding:6px 10px;border-radius:7px}
+body:not(.pilot) #map{top:calc(4% + 145px)}
+#planner{width:min(500px,96vw);max-height:94vh;overflow:auto}
+#planner h2{margin:4px 0 16px}
+#planner .line{margin:0 0 10px}
+#closePlan{margin:0;width:32px;height:32px;font-size:22px}
+#chart{display:block;border-radius:10px;background:#0b354c;width:100%}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+select{width:100%;display:block;color:white;background:#112f42;border:1px solid #436479;border-radius:8px;padding:10px;font:500 14px Cabinet Grotesk;margin-top:7px}
+#brief{color:#a6ffdb;font:600 13px Cabinet Grotesk;line-height:1.55}
+#cycle{accent-color:#a6ffdb;width:18px;height:18px}
+#fly{background:#a6ffdb;color:#092c37}
+@media(max-width:960px){#compass{top:0;width:150px;left:40%}#scale{display:none}#routeButton{top:calc(4% + 47px);font-size:11px}#met{top:calc(4% + 90px);font-size:10px}#banner{font-size:10px;max-width:96vw;white-space:normal;text-align:center}#planner{padding:16px}}
+@media(max-width:520px){#compass{top:64px;left:84%}#routeButton svg{display:none}#routeButton{width:auto}#map{width:115px}}
+.lounge header,.lounge footer,.lounge #routeButton,.lounge #met,.lounge #marker,.lounge #banner,.lounge:after{display:none}
+#home{position:fixed;inset:0;padding:5vh 5vw;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(90deg,#061d30d9,transparent 63%),linear-gradient(#051b303d,transparent 32%,transparent 65%,#031726c9)}
+#home[hidden]{display:none}#home main{width:min(365px,42vw)}
+.topline,.homeFoot{display:flex;align-items:center;gap:12px}.topline{justify-content:space-between}
+#home .brand{font-size:clamp(18px,2vw,32px);letter-spacing:.2em}
+#home h1{font:600 clamp(45px,5.8vw,99px)/1 Cabinet Grotesk;letter-spacing:-.045em;margin:18px 0}
+#home p{line-height:1.55;color:#e1ebf4;font-size:clamp(14px,1.17vw,18px);margin:0 0 28px}
+.eyebrow{font:650 12px Cabinet Grotesk;letter-spacing:.21em;color:#a6ffdb;display:flex;align-items:center;gap:12px}
+.eyebrow:before{content:'';width:32px;height:2px;background:currentColor}
+#home button{min-height:50px;background:#0a2438ae;border-color:#ffffff40;padding:0 18px}
+#home main button{width:min(260px,100%);justify-content:space-between;margin-top:10px;font-size:15px}
+#home button:hover,#sheet button:hover{background:#365568}
+#home main button span{font-size:22px}
+#home button.primary,.primary{background:#a6ffdb;color:#072936}
+#home button.primary:hover,#sheet button.primary:hover{background:white}
+#home small,#sheet small,#report small{letter-spacing:.06em;display:block;line-height:1.5}
+#profile{text-align:left}#profile span{max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#profile small{font-size:10px}#gfxLabel,.homeFoot b{color:#a6ffdb;font-size:12px}
+.homeFoot>small{margin-left:auto}
+#sheet,#menu{max-height:92vh;overflow:auto}#sheet{width:min(94vw,460px)}
+#sheet h2{margin:0}#closeSheet{width:34px;margin:0;height:34px;font-size:22px}
+#sheet p,#report p{color:#c2d5df;line-height:1.55}
+#sheet label{margin:20px 0 12px;letter-spacing:.03em;font-size:14px;color:white}
+#sheet input{accent-color:#a6ffdb}#sheet input[type=checkbox]{width:20px;height:20px}
+#nickname{background:#123549;color:white;padding:12px;border:1px solid #65899f;border-radius:10px;margin-top:18px;width:100%}
+#sheet button[aria-pressed=true]{border-color:#a6ffdb;background:#153e45}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}.presets button{display:grid;gap:3px;height:76px;margin:0}.presets small{font-size:10px}
+#sheet .swatches{display:flex;gap:12px;margin:12px 0 20px}
+.assignment{justify-content:start;text-align:left;height:auto;padding:12px}.assignment small,article small{margin-top:5px}
+.assignment:disabled{opacity:.52;cursor:default}article{padding:10px 0;border-bottom:1px solid #fff2}article strong,#report strong{font-size:20px}
+#fps{position:fixed;bottom:2px;right:6px;background:#051625cc;color:#b4ffdf;padding:4px;font:11px Cabinet Grotesk}
+@media(max-width:820px){.homeFoot>small,#gfxLabel,.homeFoot b,#home .brand svg,#profile small{display:none}#home button{padding:0 9px;min-height:40px;font-size:12px}#home main{width:62vw}.homeFoot{gap:5px}#profile span{max-width:80px}#home h1{font-size:42px}.eyebrow{font-size:10px}.topline{gap:0}#home{padding:4vh 3vw}#home .brand{letter-spacing:.09em}}
+@media(max-height:530px){#home main p,.eyebrow{display:none}#home h1{font-size:37px;margin:5px 0}#home{overflow:auto}}
+#home #log{width:auto;white-space:nowrap}
+@media(max-width:1420px){header #compass{left:42%}}
+@media(max-width:1220px){header #compass{left:39%;width:210px}#scale{display:none}}
+@media(max-width:980px){header #compass{left:50%;top:52px;width:auto}}
+@media(max-aspect-ratio:1/1){
+ #home{background:linear-gradient(#05203670,transparent 29%,#041625c9 64%,#031625f0);padding:3vh 4vw}
+ #home main{margin-top:auto;margin-bottom:4vh;width:100%}
+ #home main button{display:inline-flex;width:48%;padding:0 12px;font-size:13px}
+ #home main p{margin:0 0 8px;font-size:13px;max-width:355px}
+ #home h1{margin:8px 0;font-size:38px}
+ #home .homeFoot>small{display:none}
+ .homeFoot button{flex:1}
+}
+@media(max-width:600px){header #compass{left:87%;top:64px}#home .homeFoot button{font-size:12px;padding:0 6px}#home main button span{display:none}#home .topline button{padding:0 7px}.topline svg{display:none}#home .homeFoot{gap:6px}#home .homeFoot svg{width:15px}}
+@media(max-width:430px){
+ header .brand{display:none}header nav{width:100%;justify-content:space-between}
+ header #compass{top:57px;left:auto;right:0;transform:none}
+ #routeButton{font-size:10px;padding:0 8px;gap:6px}
+ #hdg{font-size:13px;padding:4px 6px}
+ #stats div{padding:0 5px}
+ #home .homeFoot button{font-size:11px;gap:4px}
+ #home main button{font-size:12px;padding:0 5px;justify-content:center}
+ .pilot #radio{grid-template-columns:1fr 105px}.pilot #call{padding:0 4px;font-size:11px}
+}
+/* Navigation and flight setup */
+#home{background:linear-gradient(93deg,rgba(4,20,35,.88),rgba(5,25,42,.52) 26%,transparent 62%),linear-gradient(#04162666,transparent 26%,transparent 63%,#051522c9);padding:4.8vh 4.8vw}
+#home button,header button,dialog button{background:none;border:none;border-radius:0;backdrop-filter:none;box-shadow:none;transition:color .18s,transform .2s}
+#home button:hover,header button:hover,dialog button:hover,#sheet button:hover{color:#a6ffdb;background:none}
+#home button:focus-visible,header button:focus-visible,dialog button:focus-visible{outline:2px solid #a6ffdb;outline-offset:3px}
+#home .topline{justify-content:space-between}
+#home .topline>.line,header>.line{gap:23px}
+#home .brand,header .brand{font-size:21px;letter-spacing:.21em}
+#home .brand svg,header .brand svg{width:35px}
+#home #hamburger,#inMenu{width:35px;padding:0;justify-content:flex-start;display:flex}
+#hamburger svg,#inMenu svg{display:block;width:24px;height:24px;stroke-width:1.9}
+#home #profile{padding:0;text-align:right;flex-direction:row-reverse;gap:13px}
+#profile #pilotName{font-size:15px}#profile small{font-size:11px;margin-top:3px;color:#d8e5ec}
+#home main{width:min(355px,39vw)}
+#home .eyebrow{font-size:11px;letter-spacing:.3em}
+#home h1{font-size:clamp(44px,5.5vw,90px);font-weight:510;letter-spacing:-.066em;white-space:nowrap;margin:18px 0 10px}
+#home main p{font-size:14px;letter-spacing:.03em;margin-bottom:29px;color:#d5e3ee}
+#home main button{padding:0;margin:0;height:clamp(44px,7vh,65px);min-height:0;width:100%;font-size:clamp(16px,1.4vw,22px);font-weight:480;border-bottom:1px solid #ffffff38}
+#home main button span{display:block;font-size:22px;transition:transform .24s}
+#home main button:hover span{transform:translateX(5px)}
+#home #free{color:#a6ffdb;font-weight:650}
+#home .homeFoot{justify-content:space-between;gap:22px}
+#home .homeFoot button{min-height:38px;padding:0 12px;font-weight:500}
+#home .homeFoot .line{gap:12px}
+#home #hangar{display:flex;text-align:left;font-size:17px;min-width:190px;padding:0}
+#home #hangar small{font-size:10px;letter-spacing:.19em;color:#a6ffdb}
+#home #prevAir,#home #nextAir{font-size:31px;font-weight:300;padding:0 6px}
+#home #log{border-left:1px solid #ffffff4d;padding-left:24px}
+#home #progress{font:12px Cabinet Grotesk}
+#home:has(~ #sheet[open]) main,#home:has(~ #sheet[open]) .homeFoot{opacity:.14}
+header{top:0;left:0;right:0;padding:1.7vh 3vw 5vh;background:linear-gradient(#071829aa,transparent);pointer-events:none}
+header button{pointer-events:auto}
+header nav{gap:15px}header nav button,header nav button:has(svg:only-child){width:auto;padding:0 3px;text-shadow:0 1px 4px #031520}
+#autoPilot{font:bold 13px Cabinet Grotesk;letter-spacing:.08em}
+#autoPilot[aria-pressed=true]{color:#a6ffdb;box-shadow:inset 0 -2px #a6ffdb}
+#compass{top:1.6vh}
+#sheet,#planner,#menu{inset:0 auto 0 0;width:min(450px,100vw);height:100dvh;max-height:100dvh;max-width:none;margin:0;overflow:auto;border:0;border-right:1px solid #d3f3ff42;border-radius:0;padding:clamp(23px,4.8vh,52px) clamp(21px,3vw,40px);color:white;background:linear-gradient(150deg,rgba(13,42,59,.79),rgba(6,22,37,.74));backdrop-filter:blur(29px) saturate(1.25);box-shadow:14px 0 80px #0313213d;overscroll-behavior:contain;color-scheme:dark}
+#planner{width:min(535px,100vw)}
+dialog[open]{animation:drawerIn .33s cubic-bezier(.2,.8,.22,1)}
+dialog::backdrop{background:#03121e26;animation:shade .25s ease}
+@keyframes drawerIn{from{transform:translateX(-100%);opacity:.45}to{transform:translateX(0);opacity:1}}
+@keyframes shade{from{opacity:0}to{opacity:1}}
+#sheet [hidden]{display:none!important}
+#sheet .drawerHead{justify-content:flex-start;margin:0 0 32px}
+#sheet .drawerHead button,#planner #closePlan{width:33px;min-height:34px;padding:0;margin:0;border:0;font-size:25px;font-weight:300;color:#cfdfeb}
+#sheet #closeSheet{margin-left:auto;justify-content:flex-end}
+dialog h2,#sheet h2{font-size:32px;font-weight:500;letter-spacing:-.04em}
+#sheet #content{animation:sectionIn .28s ease}
+@keyframes sectionIn{from{opacity:0;transform:translateX(-15px)}}
+#sheet .sectionLabel{display:block;margin:12px 0 15px;color:#a6ffdb;letter-spacing:.22em;font-size:10px}
+#sheet button,#planner button,#menu button,#sheet button[aria-pressed=true],#sheet button.primary:hover{
+ border:0;border-bottom:1px solid #ffffff2a;background:none;display:flex;justify-content:space-between;text-align:left;min-height:51px;height:auto;margin:0;font-size:16px;padding:13px 0;font-weight:500;letter-spacing:-.01em
+}
+#sheet button.menuItem{height:61px;font-size:19px}
+#sheet button small{color:#bdced9;font-size:11px;line-height:1.56;margin-top:3px}
+#sheet button[aria-pressed=true],#sheet button.primary,#planner #fly,#menu #start{color:#a6ffdb}
+#sheet button[aria-pressed=true]::after{content:'✓';font-size:18px}
+#sheet .swatches button,#sheet .swatches button:hover{display:grid;place-items:center;width:30px;min-height:30px;padding:0;border-radius:50%;border:1px solid #ffffff50;color:#fff}
+#sheet .swatches{gap:18px;margin:26px 0}
+#sheet #nickname,dialog select{color:white;background:transparent;border:0;border-radius:0;border-bottom:1px solid #ffffff4d;padding:10px 0;outline-offset:3px}
+#sheet .assignment{justify-content:flex-start;gap:23px}
+#sheet p,#menu p,#planner p{line-height:1.55;font-size:14px;color:#d2e3ef}
+#sheet #gfxLabel{font:12px Cabinet Grotesk;letter-spacing:.1em;color:#acdecf;margin-top:32px}
+#guide{margin:30px 0 0}#guide .line,#sheet #content .line{font-size:14px;margin:15px 0}
+#planner .airports{grid-template-columns:minmax(0,1fr) 38px minmax(0,1fr);align-items:end}
+#planner #swap{padding:0;justify-content:center;min-height:36px;font-size:20px;border:0;color:#a6ffdb}
+#chart{border-radius:0;background:none}
+#planner #brief{color:#a6ffdb;letter-spacing:.04em;font-size:13px;margin:8px 0}
+#planner #summary{font-size:13px;margin-top:0}
+#planner label.line{letter-spacing:.035em;font-size:13px}
+#planner .pair{margin:14px 0}
+@media(min-width:981px){header #compass{left:50%;top:1.6vh}}
+@media(max-width:1100px){header nav span,#home .brand svg{display:none}}
+@media(max-width:820px){#home .homeFoot .line{gap:8px}#home #hangar{min-width:0;font-size:14px}header nav{gap:12px}#home .homeFoot button{font-size:13px;padding:0 5px}#home .homeFoot button b,#home #profile svg{display:none}#home main p{font-size:12px}#home main{width:44vw}}
+@media(max-aspect-ratio:1/1){
+ #home{padding:3vh 6vw;background:linear-gradient(#021b337a,transparent 25%,#021724a1 55%,#021321f2)}
+ #home main{width:100%;margin-top:auto;margin-bottom:4vh}
+ #home main button{display:flex;height:5.8vh;min-height:39px}
+ #home h1{margin:9px 0}
+ #home main p{margin-bottom:12px}
+ #home .homeFoot>.line:nth-child(2){display:none}
+ #home .homeFoot>.line{width:100%;justify-content:space-between}
+ #home #hangar{flex:1;text-align:center;justify-content:center}
+ #home #prevAir,#home #nextAir{flex:none}
+}
+@media(max-width:600px){header .brand{display:none}header nav{width:auto;gap:12px}#home .brand{font-size:17px}#home .topline>.line{gap:7px}#home #profile{font-size:12px}#home #profile #pilotName{font-size:12px}#home .homeFoot button{min-height:30px}#home .eyebrow{font-size:9px}}
+@media(max-height:560px){#home{padding:2vh 4vw}#home h1{font-size:36px;margin:5px 0}#home .eyebrow,#home main p{display:none}#home main button{height:38px;font-size:14px}#home .topline button{min-height:36px}#home .homeFoot button{min-height:32px}}
+@media(prefers-reduced-motion:reduce){dialog[open],dialog::backdrop,#sheet #content{animation:none}}
+
+#home #prevAir,#home #nextAir,#sheet #backSheet,#planner #swap{font:600 12px Cabinet Grotesk;letter-spacing:.02em;color:#d2e1e9}
+dialog select{appearance:none;padding-right:21px;background:linear-gradient(45deg,transparent 48%,#a6ffdb 49% 69%,transparent 70%) right 12px center/7px 7px no-repeat,linear-gradient(-45deg,transparent 48%,#a6ffdb 49% 69%,transparent 70%) right 7px center/7px 7px no-repeat}
+#sheet p,#menu p,#planner p{font-size:16px}
+#sheet .menuItem small{letter-spacing:.1em}
+#home main button svg{height:22px;width:22px;stroke-width:1.6}
+
+.unsupported{width:min(90vw,440px);margin:25vh auto;line-height:1.5}
+.unsupported h1{letter-spacing:-.035em}
+#sheet,#planner,#menu{-webkit-backdrop-filter:blur(29px) saturate(1.25)}
+#sheet .drawerHead{position:relative;gap:15px}
+#sheet #backSheet{width:auto}
+#sheet button,.menuItem,#menu button,#planner button{border-radius:0;box-shadow:none;backdrop-filter:none}
+#sheet button:hover,#menu button:hover,#planner button:hover{color:#a6ffdb}
+#sheet #content .line kbd{white-space:nowrap}
+#sheet .swatches button:nth-child(4){color:#0e2734}
+@media(max-width:600px){
+ #banner{white-space:normal;max-width:94vw;width:max-content;text-align:center}
+ #sheet .drawerHead h2{font-size:26px}
+ #sheet .swatches{gap:13px}
+ #planner .airports{gap:8px}
+ #planner .pair select{font-size:13px}
+}
+
+/* Gear annunciator and external camera controls */
+#gear,#freeTools,#modelStatus{position:absolute;font:600 12px Cabinet Grotesk;background:#071f32b8;backdrop-filter:blur(14px);border:0;box-shadow:none;letter-spacing:.04em}
+.lounge #gear,#freeTools[hidden],#modelStatus[hidden]{display:none}
+#gear{top:calc(4% + 137px);left:3%;height:34px;padding:0 10px;gap:9px;border-radius:8px}
+#gear svg{width:17px;height:17px}#gear i{border-radius:50%;width:6px;height:6px;background:currentColor}
+#gear[data-state=down]{color:#a6ffdb}#gear[data-state=up]{color:#dae6ef}
+#gear[data-state=raising],#gear[data-state=lowering]{color:#ffcb72}
+#gear[data-state=warning]{color:#ffb08e;background:#451e17dd}
+#gear[data-state=fixed] kbd,#gear[data-state=fixed] i{display:none}
+#gear kbd,#freeTools kbd{padding:1px 5px;font-size:11px}
+body:not(.pilot) #map{top:calc(4% + 183px)}
+#freeTools{display:flex;gap:18px;align-items:center;top:calc(4% + 58px);right:3%;padding:0 13px;border-radius:8px}
+#freeHint{font:500 13px Cabinet Grotesk}
+#freeTools button{padding:0;height:37px;font:600 13px Cabinet Grotesk;color:#a6ffdb;border:0;background:none;box-shadow:none;backdrop-filter:none}
+#freeTools button:hover{color:white}
+body.freeCam>canvas{cursor:grab;touch-action:none}
+body.freeCam>canvas:active{cursor:grabbing}
+#modelStatus{top:46%;left:68%;transform:translate(-50%,-50%);z-index:2}
+@media(max-width:960px){
+ #freeTools{top:calc(4% + 92px);gap:12px}
+ #freeHint{display:none}
+ #gear{height:30px;top:calc(4% + 124px);font-size:11px}
+ body:not(.pilot) #map{top:calc(4% + 163px)}
+}
+@media(max-aspect-ratio:1/1){#modelStatus{left:50%;top:26%;white-space:nowrap}}
+@media(max-height:500px){#gear{top:calc(4% + 91px)}#met{display:none}body:not(.pilot) #map{top:calc(4% + 128px)}}
+@media(max-width:600px){#freeTools kbd{display:none}#freeTools{gap:9px;padding:0 9px}#freeTools button{font-size:12px}}
+
+#sheet label.backgroundChoice{margin:24px 0 5px;font-size:16px;letter-spacing:0}
+#sheet .backgroundNote{margin-bottom:25px;font-size:12px;line-height:1.55;letter-spacing:.01em;color:#c5d5df}
