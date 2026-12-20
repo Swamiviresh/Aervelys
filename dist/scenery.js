@@ -325,6 +325,14 @@ for(let i=0;i<3;i++){
  const g=new T.PlaneGeometry(1,1,1,2);g.translate(0,.5,0);g.rotateY(i*Math.PI/3);blades.push(g)
 }
 const trees=mergeGeometries(blades)
+// Two staggered rows above the lagoon, in island-local metres. The coast
+// bends away from the runway. Each pair sits on dry, gently sloping ground.
+const villas=[
+ [-155,1070,1020],[-208,1085,1035],[-261,1115,1065],[-314,1115,980],
+ [-367,1130,1080],[-420,1155,990],[-473,1255,1205],[-526,1275,1110],
+ [-579,1255,1160],[-632,1360,1310],[-685,1300,1250],[-738,1440,1355],
+ [-791,1470,1420],[-844,1495,1445]
+].flatMap(([z,front,back])=>[[front,z],[back,z]])
 function wood(root,index){
  const height=(x,z)=>islandHeight(x,z,ports[index])
  const grove=new T.Group()
@@ -352,6 +360,11 @@ function wood(root,index){
  }
  bunch.forEach((list,i)=>{
    if(!list.length)return
+   // Cull after generation so the random sequence for other islands stays unchanged.
+   if(index===5)list=list.filter(([matrix])=>{
+    const x=matrix.elements[12],z=matrix.elements[14]
+    return !villas.some(([vx,vz])=>Math.abs(x-vx)<28&&Math.abs(z-vz)<24)
+   })
    let m=new T.InstancedMesh(trees,treeMaterials[i],list.length)
    list.forEach(([matrix,color],j)=>{m.setMatrixAt(j,matrix);m.setColorAt(j,color)})
    m.computeBoundingSphere();grove.add(m)
@@ -372,7 +385,7 @@ export function visibility(day,camera,quality){
 }
 
 // Local points of interest, positioned on the terrain at the arrival end.
-function landmarks(root,index){
+export function landmarks(root,index){
  if(index<3)return
  const {box,drum,finish}=instances(root),level=(x,z)=>islandHeight(x,z,ports[index])
  const chalk=0xf2f1df,steel=0x334a58,red=0xe94a29
@@ -397,10 +410,19 @@ function landmarks(root,index){
   for(let i=0;i<160;i++)box(pick([0xdc5428,0x366787,0xb89353,0x586b5e]),-210-(i%32)*14,5,15+13*Math.floor(i/32),12,8,8)
  }
  if(index===5){
-  for(let i=0;i<28;i++){
-   const x=292+Math.floor(i/7)*60,z=-200-(i%7)*90,y=level(x,z)
-   box(chalk,x,y+7,z,34,17,56);box(0xc97548,x,y+16,z,37,2,58)
-   box(0x245b73,x,y+9,z+28,30,6,1);box(0x3cccd7,x,y+.25,z+37,28,.4,12)
+  for(const [x,z] of villas){
+   // A stone plinth bridges the slope, with glazing and a pool facing the bay.
+   const y=Math.max(...[-16,0,16].flatMap(dx=>[-13,0,13].map(dz=>level(x+dx,z+dz))))+.35
+   box(0xc1b39b,x,y-2,z,34,4,28)
+   box(chalk,x-5,y+3.6,z,20,7.2,22)
+   box(0xc97548,x-5,y+7.4,z,22,.65,24)
+   for(const floor of [0,3.6]){
+    box(0x245b73,x+5,y+floor+1.7,z,.25,2.8,19)
+    box(chalk,x+6,y+floor+.1,z,2.6,.28,22)
+    for(const offset of [-9,-3,3,9])box(chalk,x+5.2,y+floor+1.7,z+offset,.36,3.4,.3)
+   }
+   box(chalk,x+12,y+.06,z,7,.12,17)
+   box(0x3cccd7,x+12,y+.14,z,6,.08,16)
   }
  }
  if(index===6){
