@@ -1,7 +1,7 @@
 // Local axes are forward (-z) and towards the terminal (+x).
 // Mirror the surface layout at runway 27, then apply the sector offset.
 import {alpha,makeTrack,taxi} from './ground.js'
-import {stand,stands} from './operations.js'
+import {bravo,stand,stands} from './operations.js'
 import {fleet} from './fleet.js'
 import {clamp} from './flight.js'
 
@@ -20,7 +20,7 @@ const blocking=a=>a.state==='lineup'||a.state==='roll'||a.state==='rollout'||
  a.state==='approach'&&a.z<320||a.state==='vacating'&&a.x<58
 const active=a=>a.state!=='parked'&&a.state!=='gone'&&a.state!=='away'
 
-export function apronTraffic(r,phase,inbound=false){
+export function apronTraffic(r,phase,inbound=false,load=Math.random()){
  const sign=r.sign,e=sign>0?-60:-70,exit=sign>0?-1100:-1420
  const originX=inbound?r.x:0,originZ=inbound?-r.length:0
  const selected=stand(r)
@@ -28,24 +28,41 @@ export function apronTraffic(r,phase,inbound=false){
  const jets=[]
  let serial=0,elapsed=0
  function add(...args){const a=jet(jets.length,...args);jets.push(a);return a}
+ // One aircraft is taxiing past the selected stand on Bravo. Reserve
+ // its destination before assigning the other two arriving flights.
+ const standZ=sign>0?selected.z:-1900-selected.z
+ const rampGate=phase==='gate'?others.splice(Math.max(0,others.findLastIndex(z=>z>standZ)),1)[0]:null
  const gateA=others.at(-1),gateB=others.at(-2)
- const first=add('NB42',0,exit+(phase==='departure'?50:98),0,9)
+ const early=phase==='arrival'&&load<.32
+ const remaining=phase==='gate'?98:early?48:phase==='departure'?60+load*114:82+load*250
+ const first=add('NB42',0,exit+remaining,0,9)
  function vacate(a,gate){
   a.gate=gate
   const turns=gate===exit?[]:[[alpha,exit],[alpha,gate]]
   taxiTo(a,[[0,a.z+spec.axle],[0,exit],...turns,[pad-spec.axle,gate]],'vacating')
  }
- vacate(first,gateA)
- // On a full route, the preceding arrival is clear by tower handoff.
- if(inbound)for(let i=0;i<680;i++)taxi(first,first.track,false,.05)
+ if(remaining>98){
+  Object.assign(first,{state:'rollout',gate:gateA,v:Math.sqrt(81+5.8*(remaining-95))})
+ }else vacate(first,gateA)
+ // Vary the preceding flight's actual progress at handoff. Never
+ // advance an occupied runway just because the user is on final.
+ if(early)for(let i=0;i<600;i++)taxi(first,first.track,false,.05)
  function outbound(a){
   // Keep the departure queue on Alpha, clear of the player's Bravo turn.
   taxiTo(a,[[alpha,a.z-spec.axle],[alpha,e-91-spec.axle]],'taxi')
  }
  outbound(add('AS64',alpha,e-156,Math.PI,6))
- outbound(add('VL15',alpha,e-476,Math.PI,7))
- outbound(add('KS83',alpha,e-754,Math.PI,6))
- for(const z of [others[0],others[2],others[4]])add('GT'+(31+serial++),pad,z,half)
+ outbound(add('VL15',alpha,e-365,Math.PI,7))
+ outbound(add('KS83',alpha,e-578,Math.PI,6))
+ outbound(add('VA36',alpha,e-773,Math.PI,7))
+ for(const z of others.slice(0,-2))add('GT'+(31+serial++),pad,z,half)
+ let ramp
+ if(rampGate!==null){
+  const dir=Math.sign(rampGate-standZ)
+  ramp=add('AR29',bravo,standZ-dir*(99+load*91),dir>0?Math.PI:0,7)
+  ramp.gate=rampGate
+  taxiTo(ramp,[[bravo,ramp.z-dir*spec.axle],[bravo,rampGate],[pad-spec.axle,rampGate]],'inbound')
+ }
  function arrive(reuse,gate=gateB){
   const a=reuse??add('SK28',0,2400,0,66)
   if(reuse)Object.assign(a,jet(a.slot,'SK'+(31+serial++),0,4400,0,66))
@@ -53,6 +70,37 @@ export function apronTraffic(r,phase,inbound=false){
   return a
  }
  let arrival=phase==='gate'?arrive():null
+ // Release one outbound aircraft at a time from Bravo into the
+ // departure stream. The queue moves as the lead flight crosses Alpha,
+ // lines up and starts its roll. A slot cannot be stolen once offered.
+ let meter,releaseAt=0,previousDeparture='',lineReady=0
+ function pushBlocker(){
+  if(ramp?.state==='inbound'&&Math.sign(rampGate-standZ)*(ramp.z-standZ)<79)return ramp.id
+  return jets.find(a=>a.x>152&&a.x<290&&Math.abs(a.z-standZ+27)<96&&
+   (a.state==='vacating'||a.state==='push'))?.id
+ }
+ function taxiBlocker(){
+  if(!meter){
+   const lead=jets.find(a=>a.state==='lineup'||a.state==='roll')||
+    jets.find(a=>a.state==='holding'||a.state==='taxi')
+   if(!lead)return ''
+   const mark=lead.state==='roll'?Math.min(64,lead.v+24):lead.x>90?75:0
+   // Bravo is independent of Alpha. Reserve the next gap without
+   // holding a distant aircraft at the tug for an entire takeoff.
+   meter={lead,mark,until:elapsed+8+load*7}
+  }
+  const {lead,mark,until}=meter
+  const passed=lead.state==='away'||lead.state==='gone'||(lead.state==='roll'?lead.v>=mark:lead.state==='lineup'&&lead.x<mark)
+  if(elapsed<until||(!passed&&elapsed<until+18))return lead.id
+  return ''
+ }
+ function departureBlocker(){
+  // The runway can be free for line-up while the preceding aircraft
+  // is still within the initial climb separation window.
+  if(!lineReady)lineReady=elapsed+7+load*8
+  if(elapsed<releaseAt)return previousDeparture
+  return elapsed<lineReady?'slot':''
+ }
  function request(a){
   taxiTo(a,[[alpha,a.z-spec.axle],[alpha,e],[0,e],[0,e-47+spec.axle]],'lineup')
  }
@@ -76,7 +124,9 @@ export function apronTraffic(r,phase,inbound=false){
    a.vy=Math.max(0,(a.pitch-.074)*a.v)
    a.y+=dt*a.vy;a.z-=dt*a.v
    a.gear=clamp(1-(a.y-24)/55,0,1)
-   if(a.y>40)a.state='away'
+   if(a.y>40&&a.state==='roll'){
+    a.state='away';previousDeparture=a.id;releaseAt=elapsed+42+load*18
+   }
    if(a.z< -10500)a.state='gone'
   }else if(a.state==='restart'){
    if(elapsed>=a.readyAt)outbound(a)
@@ -113,7 +163,7 @@ export function apronTraffic(r,phase,inbound=false){
     return
    }
    if(done){
-    if(a.state==='vacating'){a.state='parked';a.throttle=0;a.readyAt=elapsed+100}
+    if(a.state==='vacating'||a.state==='inbound'){a.state='parked';a.throttle=0;a.readyAt=elapsed+100}
     else if(a.state==='lineup')a.state='roll'
     else a.state='holding'
    }
@@ -134,7 +184,7 @@ export function apronTraffic(r,phase,inbound=false){
   for(const a of jets)move(a,dt,u)
   const releasing=mode==='cruise'||mode==='taxiIn'&&u.x>90||mode==='docking'||mode==='parked'
   const apron=['gate','connect','push','release','secure','disconnect','ready','taxiOut'].includes(mode)
-  const priority=apron&&u.z>e-Math.max(345,p.v*36+45)||(!apron&&!releasing)||u.y<15&&u.x<65&&u.z> -1900
+  const priority=apron&&u.z>e-Math.max(250,p.v*28+45)||(!apron&&!releasing)||u.y<15&&u.x<65&&u.z> -1900
   if(priority)return list()
   // Reuse an arrival after turnaround. Reverse out, stop on the apron
   // and change direction before joining the queue on Alpha.
@@ -160,5 +210,5 @@ export function apronTraffic(r,phase,inbound=false){
   }
   return list()
  }
- return {step,list}
+ return {step,list,pushBlocker,taxiBlocker,departureBlocker}
 }

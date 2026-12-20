@@ -6,6 +6,8 @@ import {clips} from './radio/cues.js?v=aervelys-1'
 // Invalidate pending downloads as well as scheduled clips on mute or restart.
 export const digits=value=>Array.from(value,d=>'d'+d)
 let generation=0,bank,previewContext,previewDone
+// Reuse the complete “hold position” phrase without its runway-specific suffix.
+const cues={...clips,holdPosition:[clips.standby[0],1.69]}
 const sources=new Set()
 export const onAir=()=>sources.size>0
 let level=Number(load('radioLevel',.85))
@@ -60,7 +62,7 @@ export async function transmit(keys,ctx,done){
  const ticket=generation
  previewDone=done
  try{
-  if(!keys.length||keys.some(k=>!clips[k]))throw Error('Incomplete radio phrase')
+  if(!keys.length||keys.some(k=>!cues[k]))throw Error('Incomplete radio phrase')
   if(ctx.state!=='running')await ctx.resume()
   if(ticket!==generation)return
   const buffer=await (bank??=loadAudio(ctx).catch(e=>{bank=null;throw e}))
@@ -72,7 +74,7 @@ export async function transmit(keys,ctx,done){
   click(ctx,t)
   t+=.045
   for(const key of keys){
-   const [offset,duration]=clips[key]
+   const [offset,duration]=cues[key]
    if(speed===1)schedule(ctx,buffer,t,offset,duration)
    else{
     const adjusted=paced(ctx,buffer,offset,duration,speed)

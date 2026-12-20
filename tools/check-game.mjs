@@ -27,9 +27,11 @@ Object.assign(globalThis,{window:globalThis,onkeydown:null,onkeyup:null,onblur:n
 registerHooks({load(url,context,next){
  const module=next(url,context)
  if(url.endsWith('/world.js'))return {...module,source:String(module.source).replace('new T.WebGLRenderer({antialias:true})','{domElement:{},shadowMap:{},setPixelRatio(){},setSize(){},render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')+'\nexport {jumbo}'}
- if(url.endsWith('/main.js'))return {...module,source:String(module.source)+'\nexport {crash,warnings,lastCall,pending,skyTraffic,traffic,p,start,mode,render,update,auto,ui,active,route,clearance,readback,ended,clock,touch,k,free,inside,lens,braking}'}
+ if(url.endsWith('/apron-traffic.js'))return {...module,source:String(module.source).replace('load=Math.random()', 'load=globalThis.testLoad')}
+ if(url.endsWith('/main.js'))return {...module,source:String(module.source)+'\nexport {groundWait,trafficId,missed,crash,warnings,lastCall,pending,skyTraffic,traffic,p,start,mode,render,update,auto,ui,active,route,clearance,readback,ended,clock,touch,k,free,inside,lens,braking}'}
  return module
 }})
+globalThis.testLoad=.55
 const sim=await import('../dist/main.js')
 const {jumbo,renderer,camera,plane}=await import('../dist/world.js')
 await jumbo.load()
@@ -148,12 +150,16 @@ import {handoff} from '../dist/routes.js'
 assert.deepEqual(digits('090'),['d0','d9','d0'])
 const release=code=>onkeyup({code})
 const tick=(seconds,dt=1/120)=>{for(let j=0;j<Math.round(seconds/dt)&&!sim.ended;j++)sim.update(dt)}
+function waitForCall(kind,limit){
+ for(let j=0;j<limit*10&&!sim.pending&&!sim.ended;j++)tick(.1,1/30)
+ assert.equal(sim.pending,kind,[kind,sim.mode,el.msg.textContent,sim.clock,sim.p.z].join())
+}
 // A runway hold cannot be cleared early. A climb is offered automatically
 // and only coupled to the route controller once the pilot reads it back.
 sim.ui.user().model=5
 sim.start(plan(1,8),'Clear',13,false,false)
 assert.ok(!sim.clearance&&!sim.pending)
-key('KeyT');assert.ok(!sim.clearance);tick(27)
+key('KeyT');assert.ok(!sim.clearance);waitForCall('runway',40)
 assert.equal(sim.pending,'runway');assert.ok(!sim.clearance)
 key('KeyT');assert.ok(sim.clearance)
 Object.assign(sim.p,{ground:false,y:440,z:-5500,v:114,vy:0,heading:0,pitch:0,flaps:false})
@@ -177,6 +183,9 @@ for(let i=0;i<6000&&sim.auto&&!sim.ended;i++){
  tick(.1,.05)
 }
 assert.ok(!sim.ended&&!sim.auto&&sim.mode==='arrival'&&Math.abs(sim.p.y-222)<15)
+assert.equal(sim.trafficId,'NB42');assert.equal(sim.pending,'')
+key('KeyT');assert.ok(!sim.clearance)
+waitForCall('runway',38)
 assert.ok(!sim.clearance&&sim.pending==='runway')
 console.log('Automatic radio, crossing descent, climb readback and manual final passed')
 // The A380 test pilot uses the keyboard through every turn. Start a turn
@@ -200,7 +209,10 @@ function taxiPilot(p,sign){
  return {
   depart(){
    const e=sign>0?-60:-70
-   until(()=>p.z>=e-30)
+   until(()=>{
+    if(sim.pending==='resumeTaxi'){key('KeyT');roll()}
+    return p.z>=e-30
+   })
    turn(sign,-sign*Math.PI/2)
    until(()=>p.x*sign<98);stop()
    until(()=>sim.pending==='line',110)
@@ -226,6 +238,7 @@ function taxiPilot(p,sign){
 
 for(const sign of [1,-1]){
  for(let i=0;i<fleet.length;i++){
+  globalThis.testLoad=i/(fleet.length-1)
   sim.ui.user().model=i
   const r=sign>0?plan(1,2):plan(2,1)
   r.gate=true;r.stand=i%8+1
@@ -234,11 +247,18 @@ for(const sign of [1,-1]){
   sim.render();key('KeyM');key('KeyL');sim.render();key('KeyM')
   const p=sim.p
   key('KeyR');assert.ok(!sim.auto&&p.power===0)
-  key('KeyT');tick(8.2);assert.equal(sim.mode,'release')
+  key('KeyT');assert.equal(sim.groundWait,'push');assert.equal(sim.trafficId,'AR29')
+  assert.ok(!sim.pending&&el.call.disabled)
+  const z0=p.z
+  key('KeyT');tick(5);assert.equal(sim.mode,'gate');assert.equal(p.z,z0)
+  sim.render();waitForCall('release',48);assert.equal(sim.mode,'release')
   key('KeyI');key('KeyT');tick(5);assert.equal(sim.mode,'push')
   key('KeyB');tick(3);assert.equal(p.v,0);release('KeyB')
   sim.render();tick(90,1/30);assert.equal(sim.mode,'secure')
   key('KeyT');tick(5.2);assert.equal(sim.mode,'ready')
+  assert.ok(!sim.pending&&sim.groundWait==='taxi')
+  key('KeyT');tick(3);assert.equal(sim.mode,'ready');assert.equal(p.v,0)
+  waitForCall('taxi',40)
   key('KeyT');tick(1);assert.equal(sim.mode,'taxiOut')
   key('KeyR');assert.ok(!sim.auto);assert.equal(p.v,0)
   const before=p.z
@@ -248,6 +268,14 @@ for(const sign of [1,-1]){
   else{
   key('KeyE');tick(1);release('KeyE');assert.ok(p.steer>.05)
   key('KeyB');tick(5);release('KeyB')
+  // Stop on Bravo before placing the aircraft at the runway hold line.
+  // Never teleport through an aircraft moving across the entry.
+  ;[p.x,p.z]=worldPoint(r,218,entry(r)-85*sign);p.v=p.throttle=0;p.heading=Math.PI
+  tick(.1)
+  if(sim.groundWait==='crossing'){
+   key('KeyT');assert.equal(sim.groundWait,'crossing')
+   waitForCall('resumeTaxi',60);key('KeyT');assert.equal(sim.braking,false)
+  }
   // Initialise at the hold line to exercise clearances independently of steering.
   ;[p.x,p.z]=worldPoint(r,72,entry(r));p.v=p.throttle=0;p.heading=-sign*Math.PI/2
   tick(.1)
@@ -263,6 +291,9 @@ for(const sign of [1,-1]){
   }
   assert.equal(sim.mode,'departure')
   key('KeyR');assert.ok(!sim.auto)
+  assert.ok(!sim.clearance&&!sim.pending&&sim.trafficId)
+  key('KeyT');tick(2);assert.ok(!sim.clearance&&p.v===0)
+  waitForCall('runway',70)
   assert.ok(!sim.clearance);assert.equal(sim.pending,'runway');assert.deepEqual(sim.lastCall,['wind0','takeoff'+r.rwy]);assert.ok(el.msg.textContent.includes('Runway '+r.rwy))
   key('KeyT');assert.ok(sim.clearance&&sim.readback)
   key('ArrowUp')
@@ -279,6 +310,12 @@ for(const sign of [1,-1]){
   for(let j=0;j<9000&&sim.auto;j++)tick(.1,.05)
   assert.ok(!sim.auto&&sim.mode==='arrival'&&!sim.ended&&p.z+r.length<=handoff)
   sim.render();key('KeyR');assert.ok(!sim.auto)
+  if(globalThis.testLoad<.32)assert.equal(sim.pending,'runway')
+  else{
+   assert.equal(sim.trafficId,'NB42');assert.deepEqual(sim.lastCall,['traffic'])
+   key('KeyT');assert.ok(!sim.clearance)
+   waitForCall('runway',39)
+  }
   assert.ok(!sim.clearance);assert.equal(sim.pending,'runway');assert.deepEqual(sim.lastCall,['wind0','land'+r.rwy])
   key('KeyT');assert.ok(sim.clearance&&sim.readback)
   assert.ok(p.gear===1&&p.flaps&&Math.abs(p.x-r.x)<5)
@@ -302,6 +339,19 @@ for(const sign of [1,-1]){
   if(i===2)assert.ok(sim.ui.user().history[0].touch.hard&&el.report.innerHTML.includes('Hard landing'))
  }
 }
+// Force an unusually close final with the runway still occupied.
+globalThis.testLoad=.95
+sim.ui.user().model=5
+sim.start(plan(1,1),'Clear',12,false,true)
+Object.assign(sim.p,{z:350,y:23,vy:-3,v:72})
+tick(.05);key('KeyT')
+assert.ok(sim.missed&&!sim.pending&&!sim.clearance)
+assert.deepEqual(sim.lastCall,['go'])
+Object.assign(sim.p,{z:1800,y:104,vy:-2.5})
+tick(.05)
+assert.ok(!sim.missed&&!sim.clearance)
+assert.deepEqual(sim.lastCall,['traffic'])
+console.log('Busy final, go-around and rejoining the circuit passed.')
 console.log('All aircraft passed tug, clearance, climb, AP limits, manual flare, braking and docking scenarios on both headings.')
 function hidden(value){
  document.hidden=value
@@ -320,7 +370,7 @@ key('KeyT');advance(16,true)
 dispatch('blur');hidden(true)
 assert.ok(!el.menu.open&&timers.size===1)
 advance(1000);assert.ok(sim.clock>1&&!sim.auto)
-advance(16000);assert.equal(sim.mode,'release')
+advance(16000);assert.equal(sim.groundWait,'push');advance(18000);advance(17000);assert.equal(sim.mode,'release')
 const beforeGap=sim.clock
 // A fully throttled tab misses two minutes. Both focus and visibility
 // may fire and frames may resume before the next timer callback.

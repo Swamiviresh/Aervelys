@@ -11,18 +11,19 @@ if(process.argv.includes('--all'))times.push(...Array.from({length:35},(_,i)=>i*
 for(const sign of [1,-1])for(const stand of stands)for(const wait of times){
  const r=sign===1?plan(1,2):plan(2,1)
  r.stand=stand.id
- const sim=apronTraffic(r,'gate'),p=spawn(true,5)
+ const sim=apronTraffic(r,'gate',false,((wait+stand.id*13)%100)/100),p=spawn(true,5)
  atStand(p,r)
  const path=pushTrack(p,r),dt=.1,states=new Set()
  const start=sim.list()
- assert.equal(start.length,8)
+ assert.equal(start.length,11)
  assert.ok(start.every(a=>Math.hypot(p.x-a.x,p.z-a.z)>60))
- let mode='gate',changed=0,cleared=false
+ let mode='gate',changed=0,cleared=false,release=null
  for(let i=0;i<((wait===1800?wait:wait+550)/dt);i++){
   const t=i*dt
-  if(mode==='gate'&&t>=wait+8)mode='push'
+  if(mode==='gate'&&t>=wait&&release===null&&!sim.pushBlocker())release=t+8
+  if(release!==null&&t>=release&&mode==='gate')mode='push'
   if(mode==='push'&&pushStep(p,path,false,dt)){mode='ready';changed=t}
-  if(mode==='ready'&&t>changed+7)mode='taxiOut'
+  if(mode==='ready'&&t>changed+7&&!sim.taxiBlocker())mode='taxiOut'
   if(mode==='taxiOut'){
    const e=sign===1?-60:-70
    if(p.z<e)p.z=Math.min(e,p.z+dt*7)
@@ -48,13 +49,13 @@ for(const sign of [1,-1])for(const stand of stands)for(const wait of times){
  }else assert.ok(cleared)
  cases++
 }
-for(const sign of [1,-1])for(const phase of ['departure','arrival']){
+for(const sign of [1,-1])for(const phase of ['departure','arrival'])for(const load of [0,.31,.32,.6,.99]){
  const r=plan(1,1,sign),p=spawn(phase==='departure',5)
- const sim=apronTraffic(r,phase)
- assert.ok(occupied(sim.list()))
+ const sim=apronTraffic(r,phase,false,load)
+ assert.equal(occupied(sim.list()),phase==='departure'||load>=.32)
  for(let j=0;j<600;j++){
   const c=sim.step(.1,p,phase)
-  if(j>=260)assert.ok(!occupied(c))
+  if(j>=365)assert.ok(!occupied(c))
  }
 }
 console.log(cases,'stand, queue and departure tests passed. Minimum AI centre spacing',min.toFixed(1),'m.')

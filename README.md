@@ -21,7 +21,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 1. In the planner choose two airports, routing, cruise profile and a stand. Short hops have one routing. Review named fixes, planned inbound leg headings, crossing altitudes in feet and leg distances in nautical miles. **P** reopens the chart and highlights the next fix. Starting a new flight replaces the current flight.
 2. **Start at stand** enables the full ground sequence at both ends. Jets use moving bridges at A1–A6. A7 and A8 are remote stands. Light aircraft use apron service.
-3. Ground calls first. Confirm readiness for pushback with **T**. Wait for the tug, press **T** to release the parking brake and **I** to start. Hold **B** to pause the push. Press **T** at the end to set the brake, then read back the taxi route with **T** when the tug clears.
+3. Ground calls first. Confirm readiness for pushback with **T**. If Bravo is occupied, wait for Ground to call back automatically. Once the tug connects, press **T** to release the parking brake and **I** to start. Hold **B** to pause the push. Press **T** at the end to set the brake, then read back the taxi route with **T** when Ground issues it after the tug clears.
 4. Taxi by hand. Use around 12–18% power, **Q / E** for steering and **B** for brakes. Follow Bravo toward the assigned runway. Slow before turns. The gold line on the map marks the route. Stop short of the runway. Acknowledge the line-up instruction with **T**, line up manually and stop. Tower calls automatically when the runway is clear. Press **T** to accept takeoff clearance.
 5. Increase power, rotate with **S** at the suggested speed and climb. Use **R** above 400 ft to follow the route. **R** or a flight input disconnects. The final fix at 4.2 km automatically returns control. Fly the approach, flare, landing and rollout by hand. Wait for Tower and press **T** to accept landing clearance. Aim for two red and two white lights. More red means low. More white means high.
 6. Reduce to idle and brake. For stand flights acknowledge the taxi instruction below 27 kt, exit toward the terminal, follow the map and stop at the assigned stand facing the building. Press **T** to secure the aircraft and dock. Runway starts and practice approaches finish on stopping after touchdown.
@@ -44,7 +44,9 @@ On longer routes such as Nova Bay to Northstar, watch for an amber contact on th
 
 ## Runway and taxiway traffic
 
-At a stand, press **M** to watch arrivals, departures and the Alpha queue. Traffic continues during pushback. Amber labels indicate runway use or a hold. On Bravo give way to crossing aircraft. Stop at the marked hold line and wait for Tower to call. **T** confirms line-up once traffic has cleared. Taxi, line up and stop manually before confirming takeoff.
+Press **M** to watch arrivals and the Alpha departure queue. Stand starts have eleven other aircraft, including an arrival taxiing past your stand. The radio identifies conflicting traffic and the map highlights it in amber when in range. Ground can hold pushback, delay taxi clearance or stop you on Bravo for crossing traffic. ATC calls again automatically. **T** acknowledges the next instruction and cannot skip a hold.
+
+Stop at the marked hold line. Once Tower authorizes line-up, acknowledge with **T**, line up manually and stop. Wait for a separate takeoff clearance while the preceding departure climbs away. On final, Tower can clear you immediately or ask you to continue the approach behind a landing aircraft. If the runway stays occupied on short final, fly the go-around manually and rejoin the circuit.
 
 ## Background flight
 

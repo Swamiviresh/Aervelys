@@ -17,7 +17,7 @@ function relief(){
  }
  return canvas
 }
-export function minimap(canvas,p,traffic,r,mode,large,inbound){
+export function minimap(canvas,p,traffic,r,mode,large,inbound,trafficId=''){
  const t=performance.now(),state=mode+large+r.from+r.to
  if(previous===state&&t-last<66)return
  previous=state;last=t
@@ -99,33 +99,34 @@ export function minimap(canvas,p,traffic,r,mode,large,inbound){
  }
  const labels=[]
  for(const a of traffic){
-  if(ground&&a.y>100)continue
+  const priority=a.id===trafficId
+  if(ground&&a.y>100&&!priority)continue
   const [x,y]=point(a.x,a.z)
   if(x<0||x>w||y<0||y>h)continue
   if(a.surfaceJet&&ground){
-   const tint=a.blocking?'#ffbb67':a.parked?'#90a2ac':a.stopped?'#ffdc86':'#b9e0f6'
+   const tint=priority||a.blocking?'#ffbb67':a.parked?'#90a2ac':a.stopped?'#ffdc86':'#b9e0f6'
    const az=a.heading+s*Math.PI/2
    c.save();c.translate(x,y);c.rotate(az)
    c.scale(large?.79:1,large?.79:1)
    c.beginPath()
    for(const [u,v] of [[0,-8],[1.4,-6],[1.4,-2],[8,1.7],[8,3],[1.4,1],[1,5],[3.5,6.7],[3.5,7.5],[0,7],[-3.5,7.5],[-3.5,6.7],[-1,5],[-1.4,1],[-8,3],[-8,1.7],[-1.4,-2],[-1.4,-6]])c.lineTo(u,v)
    c.closePath();c.strokeStyle='#122b38';c.lineWidth=1.6;c.stroke();c.fillStyle=tint;c.fill();c.restore()
-   if(!a.parked&&(large||a.blocking||a.stopped)){
+   if(!a.parked&&(priority||large||a.blocking||a.stopped)){
     const info=a.blocking?' · RWY':a.stopped?' · HOLD':''
-    labels.push({x,y,text:a.id+info,tint,priority:a.blocking?2:a.stopped?1:0})
+    labels.push({x,y,text:a.id+info,tint,priority:priority?3:a.blocking?2:a.stopped?1:0})
    }
    continue
   }
-  if(a.surfaceJet&&(a.parked||a.y<1&&!a.blocking))continue
-  const tint=a.alert?'#ffb35d':'#a9cfdf'
+  if(!priority&&a.surfaceJet&&(a.parked||a.y<1&&!a.blocking))continue
+  const tint=priority||a.alert?'#ffb35d':'#a9cfdf'
   const az=a.heading+s*Math.PI/2
   const dx=Math.sin(az),dy=-Math.cos(az)
   line([[x,y],[x+dx*11,y+dy*11]],tint,1.4)
-  if(a.alert){
+  if(priority||a.alert){
    c.beginPath();c.arc(x,y,7,0,2*Math.PI);c.strokeStyle=tint;c.stroke()
   }
   disc(x,y,3,tint)
-  if(large||a.alert){
+  if(priority||large||a.alert){
    const d=Math.round((a.y-p.y)*.03281)
    const info=ground?'':' '+(d>=0?'+':'−')+String(Math.abs(d)).padStart(2,'0')+(a.vy<0?'↓':'')
    label(a.id+info,Math.min(w-34,Math.max(34,x)),y<38?y+18:y-11,tint,11)
