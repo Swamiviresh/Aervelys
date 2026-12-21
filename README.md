@@ -44,9 +44,13 @@ On longer routes such as Nova Bay to Northstar, watch for an amber contact on th
 
 ## Runway and taxiway traffic
 
-Press **M** to watch arrivals and the Alpha departure queue. Stand starts have eleven other aircraft, including an arrival taxiing past your stand. The radio identifies conflicting traffic and the map highlights it in amber when in range. Ground can hold pushback, delay taxi clearance or stop you on Bravo for crossing traffic. ATC calls again automatically. **T** acknowledges the next instruction and cannot skip a hold.
+Press **M** to watch arrivals and the Alpha departure queue. Stand starts have eleven other aircraft. A jet may cross behind your stand or the pushback lane may already be clear. The radio identifies conflicting traffic and the map highlights it in amber when in range. Ground can hold pushback, delay taxi clearance or stop you on Bravo for crossing traffic. ATC calls again automatically. **T** acknowledges the next instruction and cannot skip a hold.
 
 Stop at the marked hold line. Once Tower authorizes line-up, acknowledge with **T**, line up manually and stop. Wait for a separate takeoff clearance while the preceding departure climbs away. On final, Tower can clear you immediately or ask you to continue the approach behind a landing aircraft. If the runway stays occupied on short final, climb on runway heading. The map redraws the circuit. Press **R** above 400 ft to follow it back to final.
+
+Open **H → Traffic & ATC** during a flight to see callsigns, priorities and time-stamped instructions. These records last until restart or a new flight. Other flights’ tower calls appear as brief amber text so they leave your own voice call and readback available.
+
+The local controller weighs time to the runway, queue age, previous missed approaches and occupied taxiway turns. A jet can depart while you taxi on Bravo. Arrivals can receive a go-around, fly a circuit and return with the same callsign. On a missed approach, expect a fresh clearance on rejoining final. Priority never permits jumping through an aircraft ahead.
 
 ## Background flight
 
@@ -71,7 +75,8 @@ node tools/check-aervelys.mjs --all
 node tools/verify-fleet.mjs
 node tools/check-meshes.mjs
 node tools/check-taxi.mjs
-node tools/check-apron.mjs
+node tools/check-apron.mjs --all
+node tools/check-dispatch.mjs
 node tools/check-game.mjs
 node tools/check-impact.mjs
 node tools/check-landmarks.mjs

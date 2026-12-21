@@ -3,6 +3,9 @@
 import {alpha,makeTrack,taxi} from './ground.js'
 import {bravo,stand,stands} from './operations.js'
 import {fleet} from './fleet.js'
+import {flightBoard} from './dispatch.js'
+import {priority,selectMovement,resolveFinal,goAround,flyCircuit} from './sequencer.js'
+import {ports} from './routes.js'
 import {clamp} from './flight.js'
 
 const half=Math.PI/2
@@ -15,27 +18,49 @@ const taxiTo=(a,points,state)=>{
 function jet(slot,id,x,z,heading,v=0){
  return {slot,id,x,z,heading,v,spec,y:0,vy:0,gear:1,steer:0,pitch:0,throttle:.06,state:'parked',yielding:false}
 }
-const landing=a=>a.state==='approach'||a.state==='rollout'
 const blocking=a=>a.state==='lineup'||a.state==='linedUp'||a.state==='roll'||a.state==='rollout'||
- a.state==='approach'&&a.z<320||a.state==='vacating'&&a.x<58
+ a.state==='approach'&&a.cleared||a.state==='vacating'&&a.x<58
 const active=a=>a.state!=='parked'&&a.state!=='gone'&&a.state!=='away'
 
-export function apronTraffic(r,phase,inbound=false,load=Math.random()){
+export function apronTraffic(r,phase,inbound=false,load=Math.random(),board=flightBoard(),epoch=0){
+ const airport=ports[inbound?r.to:r.from].code
+ const field=airport+' · RWY '+r.rwy
+ const strip=a=>board.file(airport+'/'+a.id,a.id,field+' · '+a.plan,a.base)
+ const issue=(a,text)=>board.issue(strip(a),epoch+elapsed,text)
+ function assign(a,plan,base){
+  a.strip=null;a.plan=plan;a.base=a.rank=base;a.since=elapsed;a.cleared=false
+  a.lastState=null;a.yielding=false
+ }
+ function report(a){
+  const f=a.strip??=strip(a)
+  if(a.lastState!==a.state){a.lastState=a.state;a.since=elapsed;f.route=field+' · '+a.plan}
+  a.rank=priority(a.base,f.misses,['holding','taxi'].includes(a.state)?elapsed-a.since:0)
+  f.priority=a.rank
+  board.track(f,a,epoch+elapsed)
+ }
+
  const sign=r.sign,e=sign>0?-60:-70,exit=sign>0?-1100:-1420
  const originX=inbound?r.x:0,originZ=inbound?-r.length:0
  const selected=stand(r)
  const others=stands.filter(s=>s.id!==selected.id).map(s=>sign===1?s.z:-1900-s.z).sort((a,b)=>b-a)
  const jets=[]
  let serial=0,elapsed=0
- function add(...args){const a=jet(jets.length,...args);jets.push(a);return a}
- // One aircraft is taxiing past the selected stand on Bravo. Reserve
- // its destination before assigning the other two arriving flights.
+ function add(...args){
+  const a=jet(jets.length,...args)
+  assign(a,'Stand',1);jets.push(a);return a
+ }
+ // Reserve a stand for optional crossing traffic on Bravo, then reserve
+ // the remaining arrival stands before filling parked slots.
  const standZ=sign>0?selected.z:-1900-selected.z
  const rampGate=phase==='gate'?others.splice(Math.max(0,others.findLastIndex(z=>z>standZ)),1)[0]:null
  const gateA=others.at(-1),gateB=others.at(-2)
- const early=phase==='arrival'&&load<.32
+ // A close predecessor, a follower or an open approach. The physical
+ // aircraft flies the slot, including the exit and any second circuit.
+ const ahead=phase==='arrival'&&load>=.8&&load<.94
+ const early=phase==='arrival'&&(load<.32||ahead)
  const remaining=phase==='gate'?98:early?48:phase==='departure'?60+load*114:82+load*250
  const first=add('NB42',0,exit+remaining,0,9)
+ assign(first,'Arrival via Alpha',4)
  function vacate(a,gate){
   a.gate=gate
   const turns=gate===exit?[]:[[alpha,exit],[alpha,gate]]
@@ -48,6 +73,7 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
  // advance an occupied runway just because the user is on final.
  if(early)for(let i=0;i<600;i++)taxi(first,first.track,false,.05)
  function outbound(a){
+  assign(a,'Alpha to departure',2+Math.floor((load*13+a.slot*1.7)%3))
   // Keep the departure queue on Alpha, clear of the player's Bravo turn.
   taxiTo(a,[[alpha,a.z-spec.axle],[alpha,e-91-spec.axle]],'taxi')
  }
@@ -57,19 +83,34 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
  outbound(add('VA36',alpha,e-773,Math.PI,7))
  for(const z of others.slice(0,-2))add('GT'+(31+serial++),pad,z,half)
  let ramp
- if(rampGate!==null){
+ if(rampGate!==null&&load>=.6){
   const dir=Math.sign(rampGate-standZ)
   ramp=add('AR29',bravo,standZ-dir*(99+load*91),dir>0?Math.PI:0,7)
+  assign(ramp,'Bravo to stand',3)
   ramp.gate=rampGate
   taxiTo(ramp,[[bravo,ramp.z-dir*spec.axle],[bravo,rampGate],[pad-spec.axle,rampGate]],'inbound')
  }
- function arrive(reuse,gate=gateB){
-  const a=reuse??add('SK28',0,2400,0,66)
-  if(reuse)Object.assign(a,jet(a.slot,'SK'+(31+serial++),0,4400,0,66))
+ if(rampGate!==null&&!ramp)add('GT'+(31+serial++),pad,rampGate,half)
+ function arrive(reuse,gate=gateB,distance=4400){
+  const a=reuse??add('SK28',0,distance,0,66)
+  if(reuse)Object.assign(a,jet(a.slot,'SK'+(31+serial++),0,distance,0,66))
+  assign(a,'Final to stand A'+(stands.find(s=>Math.abs((sign>0?s.z:-1900-s.z)-gate)<1)?.id||''),ahead?6:4)
   Object.assign(a,{y:(a.z+130)*.052,vy:-3.44,pitch:.036,state:'approach',gate,throttle:.27})
   return a
  }
- let arrival=phase==='gate'?arrive():null
+ // Slots vary independently of the player's taxi speed.
+ if(phase==='gate')arrive(null,gateB,load<.28?2420:load<.6?10500:13500+(load-.6)*8500)
+ if(phase==='arrival'&&load>.12){
+  const follow=arrive(null,gateB,ahead?1500:6600+load*2600)
+  follow.cleared=ahead
+ }
+ for(const a of jets){
+  report(a)
+  if(a.cleared)issue(a,'Cleared to land, runway '+r.rwy)
+ }
+ let playerMisses=0,wasMissed=false,turnSince=null
+ let nextInbound=210+load*45
+
  function pushBlocker(){
   if(ramp?.state==='inbound'&&Math.sign(rampGate-standZ)*(ramp.z-standZ)<79)return ramp.id
   return jets.find(a=>a.x>152&&a.x<290&&Math.abs(a.z-standZ+27)<96&&
@@ -93,9 +134,18 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
  }
  function move(a,dt,user){
   if(a.state==='parked'||a.state==='gone')return
+  if(a.state==='goAround'){
+   const previous=a.path.points[a.path.index].leg
+   flyCircuit(a,dt)
+   const leg=a.path?.points[a.path.index].leg
+   if(leg&&leg!==previous)issue(a,'Fly '+leg.toLowerCase()+' leg')
+   return
+  }
   if(a.state==='approach'){
    a.z-=dt*a.v
-   a.y=Math.max(0,(a.z+130)*.052)
+   a.x*=Math.exp(-dt*.25)
+   a.vy=-a.v*.052
+   a.y+=clamp(Math.max(0,(a.z+130)*.052)-a.y,-dt*5,dt*3)
    a.pitch=.04+.047*clamp((250-a.z)/370,0,1)
    if(!a.y){a.state='rollout';a.vy=0;a.throttle=0}
   }else if(a.state==='rollout'){
@@ -116,7 +166,7 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
    }
    if(a.z< -10500)a.state='gone'
   }else if(a.state==='linedUp'){
-   if(!departureBlocker())a.state='roll'
+   if(!departureBlocker()&&elapsed-a.since>=2)a.state='roll'
   }else if(a.state==='restart'){
    if(elapsed>=a.readyAt)outbound(a)
   }else if(a.state==='holding'){
@@ -160,46 +210,83 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
  }
  function list(){
   return jets.filter(a=>a.state!=='gone').map(a=>({
-   id:a.id,slot:a.slot,surfaceJet:true,state:a.state,blocking:blocking(a),
+   id:a.id,priority:a.rank,bank:sign*(a.bank||0),slot:a.slot,surfaceJet:true,state:a.state,blocking:blocking(a),
    x:originX+sign*a.x,z:originZ+a.z,y:a.y,vy:a.vy,v:a.v,heading:sign*a.heading,
    release:a.state==='restart'?elapsed+8-a.readyAt:0,
    pitch:a.pitch,gear:a.gear,steer:sign*a.steer,throttle:a.throttle,
    stopped:a.yielding||a.state==='holding'||a.state==='linedUp',parked:a.state==='parked'
   }))
  }
- function step(dt,p,mode){
+ function step(dt,p,mode,committed=false){
   elapsed+=dt
   const u={x:(p.x-originX)*sign,z:p.z-originZ,y:p.y}
-  for(const a of jets)move(a,dt,u)
-  const releasing=mode==='cruise'||mode==='taxiIn'&&u.x>90||mode==='docking'||mode==='parked'
-  const apron=['gate','connect','push','release','secure','disconnect','ready','taxiOut'].includes(mode)
-  // Protect the shared turn and braking distance, leaving parallel lanes independent.
-  const nearTurn=mode==='taxiOut'&&u.z>=e-Math.max(110,85+p.v*p.v/8)
-  const priority=nearTurn||(!apron&&!releasing)||u.y<15&&u.x<65&&u.z> -1900
-  if(priority)return list()
+  const missed=!!p.circuit
+  if(missed&&!wasMissed)playerMisses++
+  wasMissed=missed
+  const apron=['gate','connect','push','release','secure','disconnect','ready','taxiOut','holdTurn'].includes(mode)
+  const turn=mode==='taxiOut'&&u.z>=e-Math.max(110,85+p.v*p.v/8)
+  turnSince=turn?turnSince??elapsed:null
+  const onRunway=u.y<28&&Math.abs(u.x)<65&&u.z> -2100&&u.z<60
+  const final=mode==='arrival'&&!missed&&u.z>0&&Math.abs(u.x)<Math.max(160,u.z*.23)&&Math.cos(p.heading)>.85
+  const eta=final?(u.z+130)/Math.max(30,p.v):Infinity
+  const rank=priority(final?5:3,playerMisses,turn?elapsed-turnSince:0)
+  // In the merge zone a waiting departure can get the next slot only
+  // while Bravo still has room to brake before the turn.
+  const merge=mode==='taxiOut'&&u.x>183&&e-u.z<Math.max(180,p.v*22)
+  const player={onRunway,eta,rank,committed,merge,nearTurn:turn||mode==='holdTurn',
+   protected:onRunway||['lineup','departure','landing','impact'].includes(mode)||
+    mode==='taxiIn'&&u.x<90||mode==='cruise'&&u.y<150&&u.z> -3000||
+    mode==='arrival'&&(!missed||u.y<175||u.z>0&&u.z<7000&&Math.abs(u.x)<1800)}
+  const pilot=board.records.get('player')
+  if(pilot)pilot.priority=rank
+  for(const a of jets){
+   if(a.state==='approach'){
+    const busy=jets.some(b=>b!==a&&blocking(b))
+    const action=resolveFinal(a,player,busy)
+    if(action==='miss'){
+     goAround(a,sign)
+     issue(a,'Go around, runway '+r.rwy+' · '+(busy?'traffic ahead':'give way to Aervelys 21'))
+    }else if(action==='clear'&&!a.cleared){
+     a.cleared=true
+     issue(a,'Cleared to land, runway '+r.rwy)
+    }
+   }
+   move(a,dt,u)
+   report(a)
+  }
+  const inboundJet=jets.find(a=>a.state==='approach')
+  // A released approach, a runway occupant or a crossing turn owns its slot.
+  if(!jets.some(blocking)){
+   const queue=jets.filter(a=>a.state==='holding').sort((a,b)=>b.rank-a.rank||a.since-b.since)
+   const next=selectMovement(queue,inboundJet,player)
+   if(next){request(next);report(next)}
+  }
+  if(player.protected||player.nearTurn)return list()
   // Reuse an arrival after turnaround. Reverse out, stop on the apron
   // and change direction before joining the queue on Alpha.
   if(apron&&!jets.some(a=>['taxi','holding','push','restart','vacating','approach','rollout'].includes(a.state))){
-   const a=jets.find(j=>j.gate&&j.state==='parked'&&elapsed>j.readyAt&&
+   const a=jets.filter(j=>j.gate&&j.state==='parked'&&elapsed>j.readyAt&&
     Math.abs(j.z-u.z)>105&&(mode==='gate'||u.z>j.z+80||u.z<j.z-650)&&
-    !jets.some(b=>b!==j&&b.state!=='gone'&&Math.abs(b.z-j.z)<92&&b.x>80))
+    !jets.some(b=>b!==j&&b.state!=='gone'&&Math.abs(b.z-j.z)<92&&b.x>80)).sort((a,b)=>a.readyAt-b.readyAt)[0]
    if(a){
+    board.track(a.strip,a,epoch+elapsed,'turnaround')
     a.id='AX'+(72+serial++)
-    a.state='push'
+    assign(a,'Push to Alpha',2)
+    a.state='push';report(a)
     a.track=makeTrack([[a.x+spec.axle,a.z],[alpha,a.z],[alpha,a.z-46]],{...spec,axle:-spec.axle},-half)
    }
   }
-  if(!jets.some(a=>blocking(a)||landing(a))){
-   const next=jets.find(a=>a.state==='holding')
-   if(next)request(next)
-   else if(!arrival&&releasing&&elapsed>30&&jets.every(a=>a.state!=='taxi'))arrival=arrive()
-   else if(apron&&elapsed>200&&!jets.some(a=>['push','restart','taxi','vacating'].includes(a.state))){
-    const free=[gateA,gateB].find(z=>!jets.some(a=>a.state==='parked'&&Math.abs(a.z-z)<1))
-    const slot=jets.find(a=>a.state==='gone')
-    if(slot&&free!==undefined)arrival=arrive(slot,free)
+  // Keep the field moving during long taxis and missed approaches. A
+  // returned jet keeps its original callsign and reserved stand.
+  if(elapsed>nextInbound&&!jets.some(a=>['approach','goAround','rollout','push','restart'].includes(a.state))){
+   const free=[gateA,gateB].find(z=>!jets.some(a=>a.state!=='gone'&&a.gate===z&&['parked','vacating','inbound'].includes(a.state)))
+   const slot=jets.find(a=>a.state==='gone')
+   if(slot&&free!==undefined){
+    report(arrive(slot,free,5600+load*2500))
+    nextInbound=elapsed+185
    }
   }
   return list()
  }
- return {step,list,pushBlocker,taxiBlocker,turnBlocker,departureBlocker}
+ return {step,list,board,pushBlocker,taxiBlocker,turnBlocker,departureBlocker}
 }

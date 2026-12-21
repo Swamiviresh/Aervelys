@@ -285,10 +285,15 @@ for(const sign of [1,-1]){
   sim.render();key('KeyM');key('KeyL');sim.render();key('KeyM')
   const p=sim.p
   key('KeyR');assert.ok(!sim.auto&&p.power===0)
-  key('KeyT');assert.equal(sim.groundWait,'push');assert.equal(sim.trafficId,'AR29')
+  key('KeyT')
+  if(globalThis.testLoad>=.6){
+   assert.equal(sim.groundWait,'push');assert.equal(sim.trafficId,'AR29')
+  }else{
+   assert.equal(sim.groundWait,'');assert.equal(sim.mode,'connect')
+  }
   assert.ok(!sim.pending&&el.call.disabled)
   const z0=p.z
-  key('KeyT');tick(5);assert.equal(sim.mode,'gate');assert.equal(p.z,z0)
+  key('KeyT');tick(5);assert.equal(sim.mode,globalThis.testLoad>=.6?'gate':'connect');assert.equal(p.z,z0)
   sim.render();waitForCall('release',48);assert.equal(sim.mode,'release')
   key('KeyI');key('KeyT');tick(5);assert.equal(sim.mode,'push')
   key('KeyB');tick(3);assert.equal(p.v,0);release('KeyB')
@@ -323,9 +328,14 @@ for(const sign of [1,-1]){
   if(sim.traffic.some(a=>a.blocking)){
    assert.deepEqual(sim.lastCall,['standby'])
    key('KeyT');assert.equal(sim.mode,'taxiOut');assert.ok(!sim.clearance)
-   for(let j=0;j<1050&&!sim.pending;j++)tick(.1,.05)
+   // Successive movements may span a departure and a landing. There
+   // must be an actual reservation for every instant of the wait.
+   for(let j=0;j<1500&&!sim.pending;j++){
+    assert.ok(sim.traffic.some(a=>a.blocking&&a.id===sim.trafficId))
+    tick(.1,.05)
+   }
   }
-  assert.equal(sim.pending,'line')
+  assert.equal(sim.pending,'line',JSON.stringify([i,sign,sim.clock,sim.trafficId,sim.groundWait,sim.mode,sim.traffic.filter(a=>a.blocking),p.x,p.z]))
   assert.ok(!sim.traffic.some(a=>a.blocking))
   key('KeyT');assert.equal(sim.mode,'lineup')
   Object.assign(p,{x:0,z:-70,heading:0});tick(.1)
@@ -351,6 +361,9 @@ for(const sign of [1,-1]){
   for(let j=0;j<4000&&p.y<130&&!sim.ended;j++)tick(1/120)
   key('KeyR');assert.ok(sim.auto)
   key('KeyX');assert.ok(!sim.auto);release('KeyX');key('KeyR')
+  // Exercise the straight-in landing for every airframe. The paired
+  // approach with SK28 is tested separately below.
+  if(globalThis.testLoad>=.8&&globalThis.testLoad<.94)globalThis.testLoad=.78
   for(let j=0;j<9000&&sim.mode==='cruise';j++)tick(.1,.05)
   assert.ok(sim.auto&&sim.mode==='arrival'&&!sim.ended&&p.z+r.length<=handoff)
   sim.render();assert.ok(sim.auto)
@@ -386,6 +399,50 @@ for(const sign of [1,-1]){
   if(i===2)assert.ok(sim.ui.user().history[0].touch.hard&&el.report.innerHTML.includes('Hard landing'))
  }
 }
+// A real preceding arrival, with no position or altitude changes.
+for(const sign of [1,-1]){
+ globalThis.testLoad=.85
+ sim.ui.user().model=5
+ sim.start(plan(1,1,sign),'Clear',12,false,true)
+ assert.equal(sim.trafficId,'SK28')
+ assert.match(el.msg.textContent,/Number two/)
+ key('KeyT');assert.equal(sim.clearance,false)
+ for(let j=0;j<650&&!sim.missed;j++)tick(.1)
+ assert.ok(sim.missed&&!sim.clearance&&sim.p.circuit)
+ tick(.1);key('KeyH');el.navdispatch.click()
+ assert.match(el.content.innerHTML,/SK28/)
+ assert.match(el.content.innerHTML,/Go-arounds 1/)
+ el.closeSheet.click()
+}
+// A full pushback in the tutorial with a departure during taxi.
+globalThis.testLoad=.45
+sim.teach(3)
+key('KeyT');assert.equal(sim.mode,'connect')
+waitForCall('release',10);key('KeyI');key('KeyT')
+for(let j=0;j<1050&&sim.mode!=='secure';j++)tick(.1)
+key('KeyT');waitForCall('taxi',15);key('KeyT')
+assert.equal(sim.mode,'taxiOut')
+for(let j=0;j<300&&sim.clock<84;j++)tick(.1)
+assert.ok(sim.traffic.some(a=>a.state==='roll'))
+sim.teach(3)
+tick(28)
+assert.ok(sim.traffic.some(a=>a.state==='lineup'))
+// A second departing jet enters the shared turn. Hold until its tail
+// clears, then require the player to acknowledge Ground before moving.
+globalThis.testLoad=.2
+sim.teach(3)
+key('KeyT');waitForCall('release',10);key('KeyI');key('KeyT')
+for(let j=0;j<1050&&sim.mode!=='secure';j++)tick(.1)
+key('KeyT');waitForCall('taxi',15);key('KeyT')
+while(sim.clock<125&&!sim.ended)tick(.1)
+Object.assign(sim.p,{x:218,z:-135,v:0,heading:Math.PI})
+tick(.1)
+assert.equal(sim.groundWait,'crossing')
+assert.ok(sim.traffic.some(a=>a.state==='lineup'&&a.id===sim.trafficId))
+key('KeyT');assert.equal(sim.groundWait,'crossing')
+waitForCall('resumeTaxi',60);assert.ok(sim.braking)
+key('KeyT');assert.ok(!sim.braking)
+console.log('Traffic log, preceding jet, taxi hold and Nova Bay tutorial departures passed.')
 // Force an unusually close final with the runway still occupied.
 globalThis.testLoad=.95
 sim.ui.user().model=5

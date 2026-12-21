@@ -19,10 +19,11 @@ export function airspace(route){
   // Through traffic on the two offshore airways. Each flight has its
   // own position and speed even while the pilot waits on the ramp.
   if(route.length)for(const dir of [-1,1]){
-   const s=((time*(dir===1?112:94)+route.length*(dir>0?.34:.67))%(route.length+36000))-18000
+   const flight=(time*(dir===1?112:94)+route.length*(dir>0?.34:.67))/(route.length+36000)
+   const s=flight%1*(route.length+36000)-18000
    const z=dir>0?-s:s-route.length
    const x=(dir>0?Math.min(0,route.x)-2750:Math.max(0,route.x)+2950)
-   out.planes.push({id:dir>0?'AS17':'VL30',jet:true,x,z,y:dir>0?3640:4090,vy:0,heading:dir>0?0:Math.PI,bank:0})
+   out.planes.push({id:dir>0?'AS17':'VL30',cycle:Math.floor(flight),jet:true,x,z,y:dir>0?3640:4090,vy:0,heading:dir>0?0:Math.PI,bank:0})
   }
   const forward=Math.cos(p.heading)*p.v
   const along=-p.z

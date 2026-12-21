@@ -74,7 +74,7 @@ button{justify-content:center;font:600 13px Cabinet Grotesk;cursor:pointer;paddi
 <footer><section id=map class=glass title="Expand map (M)"><canvas id=scope aria-label="Live navigation and ground map"></canvas></section>
 <section id=deck><canvas id=att aria-label="Primary flight display"></canvas>
 <div id=switches><div class=line><small>POWER</small><b id=pct></b></div><input id=power type=range min=0 max=100 aria-label="Throttle">
-<button id=flap></button><button id=brake>BRAKE</button></div></section><section id=stats class=glass></section><section id=radio class=glass><div class=line><small><b id=station>● NOVA TOWER</b></small><small id=freq>118.70 MHz</small></div><div id=msg></div><button id=call></button></section></footer>
+<button id=flap></button><button id=brake>BRAKE</button></div></section><section id=stats class=glass></section><section id=radio class=glass><div class=line><small><b id=station>● NOVA TOWER</b></small><small id=freq>118.70 MHz</small></div><div id=otherCall></div><div id=msg></div><button id=call></button></section></footer>
 <dialog id=menu><h2 id=title></h2><div id=report></div><button id=courseNext hidden></button><button id=start>Resume flight</button><button id=toHome>Main menu</button><button id=pauseGraphics>Graphics</button><button id=replan>Plan new flight</button><button id=approach>Restart on final approach</button><button id=runway>Start on runway 09</button><div id=guide></div></dialog>
 <script type=module>
  // Paint runway signs and aircraft lettering only after the webfont is ready.

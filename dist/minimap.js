@@ -123,7 +123,7 @@ export function minimap(canvas,p,traffic,r,mode,large,inbound,trafficId=''){
    for(const [u,v] of [[0,-8],[1.4,-6],[1.4,-2],[8,1.7],[8,3],[1.4,1],[1,5],[3.5,6.7],[3.5,7.5],[0,7],[-3.5,7.5],[-3.5,6.7],[-1,5],[-1.4,1],[-8,3],[-8,1.7],[-1.4,-2],[-1.4,-6]])c.lineTo(u,v)
    c.closePath();c.strokeStyle='#122b38';c.lineWidth=1.6;c.stroke();c.fillStyle=tint;c.fill();c.restore()
    if(!a.parked&&(priority||large||a.blocking||a.stopped)){
-    const info=a.blocking?' · RWY':a.stopped?' · HOLD':''
+    const info=a.state==='goAround'?' · GO AROUND':a.state==='roll'?' · TAKEOFF':a.state==='lineup'?' · LINE UP':a.blocking?' · RWY':a.stopped?' · HOLD':''
     labels.push({x,y,text:a.id+info,tint,priority:priority?3:a.blocking?2:a.stopped?1:0})
    }
    continue
@@ -140,7 +140,7 @@ export function minimap(canvas,p,traffic,r,mode,large,inbound,trafficId=''){
   if(priority||large||a.alert){
    const d=Math.round((a.y-p.y)*.03281)
    const info=ground?'':' '+(d>=0?'+':'−')+String(Math.abs(d)).padStart(2,'0')+(a.vy<0?'↓':'')
-   label(a.id+info,Math.min(w-34,Math.max(34,x)),y<38?y+18:y-11,tint,11)
+   label(a.id+(a.state==='goAround'?' · GA':'')+info,Math.min(w-34,Math.max(34,x)),y<38?y+18:y-11,tint,11)
   }
  }
  // Stagger labels along the queue, with the runway occupant first.

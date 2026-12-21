@@ -107,3 +107,9 @@ body.pilot #banner{bottom:calc(var(--pad) + 19vh + 28px)}
 body.impact :is(#radio,#map,#gear,#routeButton,#met,#compass,#lights,#mapButton,#autoPilot,#view,#help,#inMenu,#stats){display:none!important}
 #banner[data-alert="true"]{color:#fff0cd;background:rgba(88,32,17,.92);letter-spacing:.045em}
 body.impact #banner{bottom:6vh}
+
+#otherCall:not(:empty){margin-top:6px;padding:5px 0;border-block:1px solid #ffffff25;color:#ffda98;font-size:11px;line-height:1.25}
+#sheet .flightStrip{border-bottom:1px solid #ffffff29;padding:6px 0}
+#sheet .flightStrip summary{cursor:pointer;padding:8px 0}
+#sheet .flightStrip b{color:var(--mint)}
+#sheet .flightStrip small{display:block;margin:5px 0;font-size:13px;line-height:1.4}

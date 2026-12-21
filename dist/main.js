@@ -1,3 +1,4 @@
+import {flightBoard,trafficReport} from './dispatch.js'
 import {firstVisit,instructor,lessons} from './tutorial.js'
 import {touchdown,rollout} from './debrief.js'
 import {apronTraffic} from './apron-traffic.js'
@@ -37,7 +38,7 @@ function tower(i){
  $('station').textContent='●  '+a.name.toUpperCase()+' TOWER'
  $('freq').textContent=a.freq+' MHz'
 }
-let path,timeline
+let path,timeline,board,pilotStrip
 let mission=-1,crossing=null,touch=null,assisted=false,legal=true
 let lesson=null,signals={}
 function start(r,w,h,c,local,m=-1,quiet=false){
@@ -46,7 +47,7 @@ function start(r,w,h,c,local,m=-1,quiet=false){
  ui.leave();mission=m;stunt=!!r.stunt;route=r;weather=w;hour=h;cycle=c;reset(!local)
 }
 setup(start,()=>ui.user().model,()=>!ui.home&&p?{route,p}:null)
-const ui=lobby({start,teach,quality,paint:customize,reset:()=>{
+const ui=lobby({start,teach,trafficLog:()=>trafficReport(board),quality,paint:customize,reset:()=>{
  leaveTraining()
  setView('Chase')
  route=plan(1,1);stunt=false;mission=-1;reset(false);engine?.mute()
@@ -121,13 +122,17 @@ function runwayCall(){
  const id=busy?.id||(!land&&groundFlow.departureBlocker())
  if(id){
   if(land&&left<Math.max(320,p.v*7)){
-   orderGoAround('Runway occupied.')
+   orderGoAround('Runway occupied by '+id+'.')
    return
   }
   if(!waiting||trafficId!==id){
    waiting=true;trafficId=id
-   if(land)say('Aervelys 21, continue approach. '+id+' vacating. Expect late clearance.','Stand by','traffic')
-   else if(busy)say('Aervelys 21, hold position. '+id+' on the runway.','Stand by',id==='NB42'?'hold':'standby')
+   if(land){
+    const reason=busy.state==='approach'?'Number two behind '+id:
+     busy.state==='vacating'||busy.state==='rollout'?id+' vacating':id+' departing'
+    say('Aervelys 21, continue approach. '+reason+'. Expect late clearance.','Stand by','traffic')
+   }
+   else if(busy)say('Aervelys 21, hold position. '+id+(busy.state==='approach'?' on final.':' on the runway.'),'Stand by',id==='NB42'?'hold':'standby')
    else say('Aervelys 21, hold position. Departure spacing behind '+id+'.','Stand by','holdPosition')
    monitor('Stand by · '+id)
   }
@@ -165,6 +170,7 @@ function say(text,action,...clips){
   .replace('Nova Tower',ports[route.from].name+' Tower')
   .replace(/wind calm/gi,word=>wind?(word[0]==='W'?'Crosswind ':'crosswind ')+wind+(wind===1?' knot':' knots'):word)
  $('msg').textContent=text
+ if(pilotStrip)board.issue(pilotStrip,clock,text,false)
  const busy=['push','connect','disconnect','docking','parked'].includes(mode)
  call.disabled=busy;call.innerHTML=action+(busy?' …':' <kbd>T</kbd>')
  if(sound&&!timeline?.catchingUp)transmit(clips,audio)
@@ -183,7 +189,11 @@ function reset(ground){
  menu.close();k.clear();p=spawn(ground,ui.user().model);if(mission===6){p.power=0;p.throttle=0;p.y=p.spec.jet?430:260;p.flaps=false;p.v=p.spec.ref*1.16;}active=ended=clearance=false;notice='';until=0;mode=ground?'departure':'arrival'
 
  routeLabel()
- groundFlow=apronTraffic(route,ground&&route.gate?'gate':mode)
+ board=flightBoard()
+ pilotStrip=board.file('player','Aervelys 21',ports[route.from].code+' → '+ports[route.to].code+' · RWY '+route.rwy,3)
+ pilotStrip.player=true
+ groundFlow=apronTraffic(route,ground&&route.gate?'gate':mode,false,undefined,board)
+ $('otherCall').textContent=''
  holdFor=groundWait=trafficId='';missed=false
  traffic.push(...groundFlow.list())
  if(stunt&&!ground){
@@ -417,7 +427,8 @@ function update(dt){
  }
  if(mode==='cruise'&&route.length+p.z<=handoff){
   sector=route.length;mode='arrival'
-  groundFlow=apronTraffic(route,mode,true);holdFor=trafficId='';missed=false
+  for(const f of board.records.values())if(f.route.startsWith(ports[route.from].code+' · ')&&!f.player)f.state='Handed off'
+  groundFlow=apronTraffic(route,mode,true,undefined,board,clock);holdFor=trafficId='';missed=false
   pending='';clearance=readback=waiting=false;tower(route.to)
   flash(auto?'AP approach · Manual at 400 ft':'Contact Tower')
  }
@@ -426,9 +437,11 @@ function update(dt){
  if(sector)traffic=traffic.map(a=>({...a,x:a.x+route.x,z:a.z-sector}))
  if(stunt)traffic=[]
  if(!stunt){
-  traffic.push(...groundFlow.step(dt,p,groundWait==='crossing'||pending==='resumeTaxi'?'holdTurn':mode))
+  traffic.push(...groundFlow.step(dt,p,groundWait==='crossing'||pending==='resumeTaxi'?'holdTurn':mode,mode==='arrival'&&(clearance||pending==='runway')))
   controlTraffic()
+  for(const a of traffic)if(!a.surfaceJet)board.observe(a,clock,ports[sector?route.to:route.from].code)
  }
+ board.track(pilotStrip,p,clock,missed?'goAround':mode)
  if(groundWait==='push')requestPush()
  else if(groundWait==='taxi')startup()
  if(mode==='taxiOut'&&!pending){
@@ -682,6 +695,9 @@ function render(dt=1/60){
  panel(p,$('hdg').textContent)
  $('brake').textContent=(braking||k.has('KeyB'))?'BRAKE ON':'BRAKE'
  }
+ const recent=board.last
+ const other=recent&&clock-recent.time<8?recent.id+' · '+recent.text:''
+ if($('otherCall').textContent!==other)$('otherCall').textContent=other
  minimap($('scope'),p,traffic,route,mode,expanded,!!sector,trafficId)
  Array.from($('scale').children).forEach((el,i)=>{let a=Math.floor(heading/5)*5+(i-6)*5;el.style.left=160+(a-heading)*6+'px';el.textContent=a%10?'╷':(({0:'N',90:'E',180:'S',270:'W'})[(a+360)%360]??(a+360)%360)+'\n│'})
  ;[fmt(p.v*1.944),fmt(p.y*3.281),fmt(p.vy*19.685)*10,fmt(p.throttle*100),p.flaps?20:0,fmt(p.pitch/rad)].forEach((v,i)=>$('n'+i).textContent=v)
@@ -737,7 +753,8 @@ function teach(id,initial=false){
   if(p.spec.gearTime){p.gearDown=false;p.gear=0}
  }
  if([4,6,7,8].includes(id)){
-  groundFlow=apronTraffic(route,'arrival',false,0)
+  board=flightBoard();board.records.set('player',pilotStrip)
+  groundFlow=apronTraffic(route,'arrival',false,0,board)
   traffic=groundFlow.list();waiting=false;pending=trafficId=''
   if(id===7){
    Object.assign(p,{z:500,y:90,vy:3,pitch:.14,throttle:.85})

@@ -7,7 +7,7 @@ import {missions,aircraft,pilot,rank,load,save,missionPlan,record} from './caree
 import {levels} from './graphics.js'
 const $=s=>document.getElementById(s)
 const time=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
-export function lobby({start,teach,paint,quality,reset}){
+export function lobby({start,teach,trafficLog,paint,quality,reset}){
  const home=$('home'),sheet=$('sheet')
  const state=load('pilots',{list:[{...pilot('Pilot 01'),model:5}],active:0})
  let background=load('background',true)
@@ -100,7 +100,7 @@ export function lobby({start,teach,paint,quality,reset}){
  function drawer(){
   const flying=home.hidden
   const navigation=flying?
-   [['resume','Resume flight','Esc'],['ap','Autopilot','R'],['audio','Engine & radio sound',''],['voice','ATC radio',''],['lights','Exterior lights','L'],['switch','Change camera','C'],['camera','Free camera','V'],['gear','Landing gear','G'],['controls','Controls',''],['plan','Flight plan','P'],['settings','Graphics','Shift G'],['main','Main menu','']]:
+   [['resume','Resume flight','Esc'],['dispatch','Traffic & ATC',''],['ap','Autopilot','R'],['audio','Engine & radio sound',''],['voice','ATC radio',''],['lights','Exterior lights','L'],['switch','Change camera','C'],['camera','Free camera','V'],['gear','Landing gear','G'],['controls','Controls',''],['plan','Flight plan','P'],['settings','Graphics','Shift G'],['main','Main menu','']]:
    [['plan','Plan a flight','P'],['planes','Hangar',''],['jobs','Tutorials',''],['history','Flight log',''],['pilot','Pilot profiles',''],['voice','ATC radio',''],['settings','Graphics','Shift G'],['controls','Controls','']]
   const links=navigation.map(([key,title,shortcut])=>'<button class=menuItem id="nav'+key+'"><span>'+title+'</span><small>'+(shortcut||'')+'</small></button>').join('')
   open('Menu','<label class="line backgroundChoice">Run in background<input type="checkbox" id="backgroundFlight"></label>'+
@@ -111,7 +111,7 @@ export function lobby({start,teach,paint,quality,reset}){
   toggle.onchange=()=>{background=toggle.checked;save('background',background)}
   apply()
   const closeThen=id=>()=>{sheet.close();$(id).click()}
-  const pages={voice:()=>voiceSettings(open),lights:closeThen('lights'),settings,planes:hangar,jobs:tutorials,history:log,pilot:profiles,plan:closeThen('routeButton'),resume:()=>sheet.close(),controls,camera:closeThen('exitFree'),gear:closeThen('gear'),switch:closeThen('view'),audio:closeThen('sound'),ap:closeThen('autoPilot'),main:closeThen('toHome')}
+  const pages={dispatch:()=>open('Traffic & ATC',trafficLog()),voice:()=>voiceSettings(open),lights:closeThen('lights'),settings,planes:hangar,jobs:tutorials,history:log,pilot:profiles,plan:closeThen('routeButton'),resume:()=>sheet.close(),controls,camera:closeThen('exitFree'),gear:closeThen('gear'),switch:closeThen('view'),audio:closeThen('sound'),ap:closeThen('autoPilot'),main:closeThen('toHome')}
   for(const [key] of navigation)$('nav'+key).onclick=pages[key]
  }
  sheet.addEventListener?.('close',stopPreview)

@@ -307,7 +307,7 @@ export function customize(id,tint){
 const apronModels=[]
 function surfaceModel(slot){
  const model=airframe(slot%2?3:2)
- model.paint(['#337ab9','#b03c2f','#189b8d','#594899','#4680a6','#d17924','#2f8676','#be4269'][slot])
+ model.paint(['#337ab9','#b03c2f','#189b8d','#594899','#4680a6','#d17924','#2f8676','#be4269'][slot%8])
  const root=model.body
  root.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true})
  scene.add(root)
@@ -333,7 +333,7 @@ function drawApron(traffic,t){
   const {model,root,pool,beacon,lamps}=apronModels[a.slot]??=surfaceModel(a.slot)
   root.visible=true
   root.position.set(a.x,a.y+4.05+(a.slot%2)*.1+Math.sin(a.pitch)*2.8,a.z)
-  root.rotation.set(a.pitch,-a.heading,0,'YXZ')
+  root.rotation.set(a.pitch,-a.heading,-a.bank,'YXZ')
   if(a.state==='push'||a.state==='restart'){
    const h=a.heading+.72*a.steer
    const off=a.state==='restart'?Math.min(1,a.release/7):0
