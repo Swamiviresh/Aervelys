@@ -84,3 +84,9 @@ The Airbus A380 uses the supplied AirbusA380.obj mesh. The converted asset in `d
 
 The bundled Three.js files use the license in `dist/LICENSE`.
 # Aervelys
+
+## Local tutorial edition
+
+Run `python3 -m http.server 8123 --directory dist` from the project folder and open http://localhost:8123. Use a fresh browser profile to try first launch. The game checks a single one-year visit cookie once on load and writes it only if missing. A browser that blocks storage may repeat the introduction. The marker records a visit, even if skipped. Lesson progress is stored separately per pilot. The Tutorials menu includes the handbook, controller bindings and the seven original XP challenges. Lesson flights do not affect flight history or XP.
+
+For regression tests use Node 24 and run `node tools/check-visit.mjs` and `node tools/check-game.mjs`. Before commercial distribution, resolve asset permissions including the F-16 credited under CC BY-NC-SA 4.0.

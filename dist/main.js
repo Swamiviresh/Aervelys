@@ -1,3 +1,4 @@
+import {firstVisit,instructor,lessons} from './tutorial.js'
 import {touchdown,rollout} from './debrief.js'
 import {apronTraffic} from './apron-traffic.js'
 import {simulationClock} from './clock.js'
@@ -38,12 +39,15 @@ function tower(i){
 }
 let path,timeline
 let mission=-1,crossing=null,touch=null,assisted=false,legal=true
-function start(r,w,h,c,local,m=-1){
- try{if(!sound&&!load('muted',false))enableSound()}catch{}
+let lesson=null,signals={}
+function start(r,w,h,c,local,m=-1,quiet=false){
+ leaveTraining()
+ try{if(!quiet&&!sound&&!load('muted',false))enableSound()}catch{}
  ui.leave();mission=m;stunt=!!r.stunt;route=r;weather=w;hour=h;cycle=c;reset(!local)
 }
 setup(start,()=>ui.user().model,()=>!ui.home&&p?{route,p}:null)
-const ui=lobby({start,quality,paint:customize,reset:()=>{
+const ui=lobby({start,teach,quality,paint:customize,reset:()=>{
+ leaveTraining()
  setView('Chase')
  route=plan(1,1);stunt=false;mission=-1;reset(false);engine?.mute()
  stopRadio()
@@ -237,6 +241,7 @@ function transition(state){mode=state;progress=0}
 // Only a pilot response changes permission. Eligibility and radio calls
 // are driven by the flight loop, including when sound is muted.
 function radio(){
+ if(lesson&&mode==='stunt')return
  if(menu.open||planner.open||$('sheet').open||ended)return
  if(mode==='stunt'){
   mode='arrival';p.freestyle=stunt=false
@@ -271,7 +276,7 @@ function radio(){
    mode='lineup';braking=false
   }
   if(kind==='vacate'){mode='taxiIn';braking=false}
-  if(kind==='climb'&&skyTraffic.conflict)skyTraffic.conflict.accepted=true
+  if(kind==='climb'&&skyTraffic.conflict){skyTraffic.conflict.accepted=true;signals.trafficRead=true}
   monitor('Acknowledged')
   if(sound)transmit(kind==='climb'&&skyTraffic.conflict?['rogerClimb',levelKey(skyTraffic.conflict.level),'call']:['confirm'],audio)
  }
@@ -280,19 +285,30 @@ call.onclick=radio
 function show(title,done=false){
  warnings.silence();duckRadio(false)
  $('report').innerHTML=''
- if(done&&!ended)ui.finish({touch,incident:crash?.report,seconds:clock,route,mission,assisted,authorized:legal&&clearance,result:title,stopped:(mode==='landing'||mode==='parked')&&p.v<.2&&!!touch})
- $('approach').textContent=mission>=0?'Retry mission':'Restart on final approach'
- $('runway').style.display=mission>=0?'none':'flex'
+ $('courseNext').hidden=true
+ if(done&&lesson){
+  $('coach').hidden=true
+  if(!crash&&((lesson.id===6&&touch&&clearance&&mode==='landing'&&p.v<.2)||(lesson.id===8&&mode==='parked'))){
+   ui.completeLesson(lesson.id)
+   $('courseNext').hidden=false
+   $('courseNext').textContent='Next · '+lessons[lesson.id+1][0]
+   if(lesson.id===8)title='Stand secured · Lesson complete'
+  }
+ }
+ if(done&&!ended&&lesson?.id!==8)ui.finish({touch,incident:crash?.report,seconds:clock,route,mission,assisted,authorized:legal&&clearance,result:title,stopped:(mode==='landing'||mode==='parked')&&p.v<.2&&!!touch},!!lesson)
+ $('approach').textContent=lesson?'Restart lesson':mission>=0?'Retry mission':'Restart on final approach'
+ $('runway').style.display=lesson||mission>=0?'none':'flex'
  ended=done;engine?.mute();k.clear();$('title').textContent=title;$('start').hidden=done;$('start').style.display=done?'none':'flex';$('guide').style.display=done?'none':'block';menu.showModal()
 }
 $('start').onclick=()=>menu.close();$('pause').onclick=()=>show('Flight paused');$('help').onclick=()=>{k.clear();ui.controls()}
-$('approach').onclick=()=>mission>=0?start(...missionPlan(mission)):reset(false);$('runway').onclick=()=>reset(true)
+$('approach').onclick=()=>lesson?teach(lesson.id):mission>=0?start(...missionPlan(mission)):reset(false);$('runway').onclick=()=>reset(true)
 menu.oncancel=e=>{if(ended)e.preventDefault()}
 $('map').onclick=$('mapButton').onclick=()=>{
  expanded=!expanded;document.body.classList.toggle('expanded',expanded)
  $('mapButton').setAttribute('aria-pressed',String(expanded))
 }
 $('lights').onclick=()=>{
+ signals.lights=true
  lightMode=lightMode==='Auto'?'All':lightMode==='All'?'Off':'Auto'
  $('lights').setAttribute('aria-pressed',String(lightMode==='All'))
  $('lights').title='Exterior lights · '+lightMode+' (L)'
@@ -364,6 +380,8 @@ onkeydown=e=>{
  if(e.code==='Escape'){e.preventDefault();show('Flight paused');return}
  if(free&&e.code==='Space')e.preventDefault()
  if(e.repeat)return
+ if(lesson){signals.key=e.code;if(!sound&&!load('muted',false))try{enableSound()}catch{}}
+ if(lesson?.done)return
  if(e.code==='KeyV')return $('exitFree').click()
  if(free&&e.code==='Space')return $('detach').click()
  if(free&&lens.key(e))return
@@ -591,7 +609,7 @@ function hint(g){
   return p.v>=spec.rotate?'S rotate · Aim for 10° nose up':'Full power · Rotate at '+knots(spec.rotate)+' kt'
  }
  if(mode==='landing')return route.gate&&p.v<14?'T taxi to '+standName():'↓ Idle · Hold B to brake'
- if(mode==='stunt')return fmt(p.pitch/rad)+'° pitch · '+fmt(p.roll/rad)+'° bank · T return'
+ if(mode==='stunt')return fmt(p.pitch/rad)+'° pitch · '+fmt(p.roll/rad)+'° bank'+(lesson?'':' · T return')
  if(mode==='cruise'){
   if(pending==='vector'&&p.y>122&&g.remaining>5400)return 'T read back · '+g.next.id+' · '+degrees(g.bearing)+'°'
   if(auto&&g.remaining<5400)return 'AP approach · Manual at 400 ft · '+knots(spec.ref)+' KT'
@@ -689,11 +707,83 @@ function render(dt=1/60){
  $('banner').hidden=!msg;$('banner').textContent=msg
  engine?.frame(p,mode,inside,camera.position.distanceTo(plane.position),traffic,onAir()||warnings.speaking,clock,sound&&active&&ready()&&!ended,crash)
 }
-reset(false)
+function leaveTraining(){
+ if(!lesson)return
+ lesson=null
+ $('coach').hidden=$('planHelp').hidden=true
+ document.body.classList.toggle('training',false)
+ document.body.classList.toggle('drill',false)
+ if(expanded)$('mapButton').click()
+}
+function teach(id,initial=false){
+ leaveTraining()
+ if(expanded)$('mapButton').click()
+ setView('Chase')
+ const r=plan(1,[2,5].includes(id)?8:[3,4].includes(id)?2:1)
+ r.stand=4;r.gate=id===3||id===8;r.stunt=[0,1,9].includes(id)
+ start(r,'Clear',14,false,![2,3,4,5].includes(id),-1,initial)
+ lesson=instructor(id);signals={}
+ if(id===0)p.throttle=.6
+ if(r.stunt)stopRadio()
+ if(id===2||id===5){
+  mode='cruise';braking=waiting=clearance=false;pending=trafficId='';vectorTime=90
+  Object.assign(p,{ground:false,z:-19900,y:r.cruise,v:p.spec.cruise,gearDown:!p.spec.gearTime,gear:p.spec.gearTime?0:1})
+  p.throttle=1.04*(p.v/p.spec.ref)**2/p.power
+  $('station').textContent='●  ASTERIA CENTER';$('freq').textContent='125.40 MHz'
+  say('Maintain cruise altitude. Monitor traffic.','Monitoring');monitor('Monitoring')
+ }
+ if(id===6){
+  p.flaps=false
+  if(p.spec.gearTime){p.gearDown=false;p.gear=0}
+ }
+ if([4,6,7,8].includes(id)){
+  groundFlow=apronTraffic(route,'arrival',false,0)
+  traffic=groundFlow.list();waiting=false;pending=trafficId=''
+  if(id===7){
+   Object.assign(p,{z:500,y:90,vy:3,pitch:.14,throttle:.85})
+   orderGoAround('Runway occupied.')
+  }else if(id===8){
+   mode='landing';clearance=readback=true
+   Object.assign(p,{ground:true,z:-200,y:0,vy:0,v:0,throttle:0})
+  }else runwayCall()
+ }
+ until=0
+ document.body.classList.toggle('training',true)
+ document.body.classList.toggle('drill',id<=2||id===9)
+ $('coach').hidden=false;$('planHelp').hidden=id!==2
+ $('nextLesson').hidden=true
+ coachFrame()
+}
+function nextTraining(){
+ const next=lesson.id+1
+ if(next<lessons.length)teach(next)
+ else{$('toHome').click();ui.tutorials()}
+}
+$('nextLesson').onclick=$('courseNext').onclick=nextTraining
+$('skipLesson').onclick=()=>$('toHome').click()
+$('restartLesson').onclick=()=>teach(lesson.id)
+function coachFrame(){
+ if(!lesson||lesson.done||ended||crash)return
+ if(planner.open){signals.planned=true;return}
+ const {id}=lesson
+ const task=lesson.read({p,mode,auto,pending,r:route,missed,wait:groundWait||holdFor||waiting?trafficId:'',inbound:!!sector,cleared:clearance,expanded,inside,free,detached:free&&lens.detached,...signals})
+ signals.key=''
+ if(!task){
+  ui.completeLesson(id);k.clear();active=false;engine?.mute();warnings.silence()
+  $('nextLesson').hidden=false
+  $('nextLesson').textContent=id+1<lessons.length?'Next · '+lessons[id+1][0]:'Review tutorials'
+ }
+ const [keys,title,text]=task||['✓','Lesson complete',lessons[id][0]]
+ if($('objective').textContent===title&&$('instruction').textContent===text&&$('keyCaps').textContent===keys)return
+ $('lessonName').textContent=(id+1)+' · '+lessons[id][0]+'  '+lesson.step
+ $('keyCaps').textContent=keys;$('objective').textContent=title;$('instruction').textContent=text
+}
+if(firstVisit(document,window.location?.protocol==='https:',window.self!==window.top))teach(0,true)
+else reset(false)
 const poll=inputs(ready,code=>onkeydown({code,preventDefault(){}}))
 timeline=simulationClock({
  ready:()=>ready()&&!ended,
- running:()=>active&&!ended,
+ running:()=>active&&!ended&&!lesson?.done&&(!lesson||lesson.id>2||k.size>0||!!p.stick),
  background:()=>ui.background,
  update,
  idle:dt=>moveGear(p,dt),
@@ -706,6 +796,7 @@ function loop(t){
  if(!document.hidden){
   p.stick=timeline.away||timeline.catchingUp?null:poll()
   if(p.stick){takeControl();active=true}
+  coachFrame()
   frames++
   if(t-lastFPS>800){$('fps').textContent=Math.round(frames*1000/(t-lastFPS))+' FPS';lastFPS=t;frames=0}
   render(Math.min(.1,(t-prev)/1000))

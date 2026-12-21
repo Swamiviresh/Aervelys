@@ -1,3 +1,4 @@
+import {lessons} from './tutorial.js'
 import {analysis} from './debrief.js'
 import {voiceSettings,stopPreview} from './radio.js'
 import {fleet,knots} from './fleet.js'
@@ -6,7 +7,7 @@ import {missions,aircraft,pilot,rank,load,save,missionPlan,record} from './caree
 import {levels} from './graphics.js'
 const $=s=>document.getElementById(s)
 const time=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
-export function lobby({start,paint,quality,reset}){
+export function lobby({start,teach,paint,quality,reset}){
  const home=$('home'),sheet=$('sheet')
  const state=load('pilots',{list:[{...pilot('Pilot 01'),model:5}],active:0})
  let background=load('background',true)
@@ -23,7 +24,7 @@ export function lobby({start,paint,quality,reset}){
   $('pilotName').textContent=u.name
   $('rank').textContent=rank(u.xp)+' · '+u.xp+' XP'
   $('model').textContent=aircraft[u.model]
-  $('progress').textContent=u.completed.length+' / '+missions.length
+  $('progress').textContent=(u.lessons?.length||0)+' / '+lessons.length
   paint(u.model,u.tint)
  }
  function open(title,html){
@@ -64,17 +65,33 @@ export function lobby({start,paint,quality,reset}){
   $('returnHangar').onclick=()=>sheet.close()
   if(offset)sheet.scrollTop=offset
  }
- function career(){
+ function completeLesson(id){
   const u=user()
-  open('Career',`<p>${rank(u.xp)} · ${u.xp} XP. Complete each assignment with ATC clearance to unlock the next.</p>`+missions.map(([name,info],i)=>`<button class=assignment id="mission${i}" ${i&&!u.completed.includes(i-1)?'disabled':''}><b>${u.completed.includes(i)?'✓':'0'+(i+1)}</b><span>${name}<small>${info}</small></span></button>`).join(''))
+  u.lessons??=[]
+  if(!u.lessons.includes(id)){u.lessons.push(id);persist()}
+  $('progress').textContent=u.lessons.length+' / '+lessons.length
+ }
+ function tutorials(){
+  const seen=user().lessons??[],next=lessons.findIndex((_,i)=>!seen.includes(i))
+  open('Tutorials','<button id=resumeCourse class=primary>'+(next<0?'Replay course':next?'Continue · '+lessons[next][0]:'Start training')+'</button>'+
+   lessons.map(([name,info],i)=>'<button class=assignment id=lesson'+i+'><b>'+(seen.includes(i)?'✓':i+1)+'</b><span>'+name+'<small>'+info+'</small></span></button>').join('')+
+   '<button id=challenges>Flight challenges · Earn XP</button><details><summary>Flight handbook &amp; controller</summary>'+$('guide').innerHTML+'</details>')
+  const launch=i=>()=>{sheet.close();teach(i)}
+  $('resumeCourse').onclick=launch(Math.max(0,next))
+  lessons.forEach((_,i)=>$('lesson'+i).onclick=launch(i))
+  $('challenges').onclick=challenges
+ }
+ function challenges(){
+  const u=user()
+  open('Flight challenges',`<p>${rank(u.xp)} · ${u.xp} XP. Complete each assignment with ATC clearance to unlock the next.</p>`+missions.map(([name,info],i)=>`<button class=assignment id="mission${i}" ${i&&!u.completed.includes(i-1)?'disabled':''}><b>${u.completed.includes(i)?'✓':'0'+(i+1)}</b><span>${name}<small>${info}</small></span></button>`).join(''))
   missions.forEach((_,i)=>$('mission'+i).onclick=()=>{sheet.close();start(...missionPlan(i))})
  }
  function log(){
   const u=user()
   open('Flight log',`<p>${u.flights} ${u.flights===1?'flight':'flights'} · ${rank(u.xp)} · ${u.xp} XP</p>`+(u.history.map(e=>`<article><div class=line><b>${e.route}</b><strong>${e.score}/100</strong></div>${e.result} · ${time(e.seconds)} · +${e.xp} XP<small>${e.date} · ${e.aircraft} · ${e.assisted?'Assisted':'Manual'}</small>${analysis(e,true)}</article>`).join('')||'<p>Finish your first flight to see the results here.</p>'))
  }
- function finish(f){
-   const e=record(user(),f);persist();refresh()
+ function finish(f,training=false){
+   const e=record(training?structuredClone(user()):user(),f);if(!training){persist();refresh()}else e.xp=0
    $('report').innerHTML=`<div class=line><b>${e.route} · ${time(e.seconds)}</b><strong>${e.score}/100</strong></div>
    ${analysis(e)}
    <p>${e.mission>=0?(e.passed?'Mission complete':'Mission incomplete')+' · ':''}${e.assisted?'Assisted':'Manual'} · +${e.xp} XP</p>`
@@ -84,7 +101,7 @@ export function lobby({start,paint,quality,reset}){
   const flying=home.hidden
   const navigation=flying?
    [['resume','Resume flight','Esc'],['ap','Autopilot','R'],['audio','Engine & radio sound',''],['voice','ATC radio',''],['lights','Exterior lights','L'],['switch','Change camera','C'],['camera','Free camera','V'],['gear','Landing gear','G'],['controls','Controls',''],['plan','Flight plan','P'],['settings','Graphics','Shift G'],['main','Main menu','']]:
-   [['plan','Plan a flight','P'],['planes','Hangar',''],['jobs','Career',''],['history','Flight log',''],['pilot','Pilot profiles',''],['voice','ATC radio',''],['settings','Graphics','Shift G'],['controls','Controls','']]
+   [['plan','Plan a flight','P'],['planes','Hangar',''],['jobs','Tutorials',''],['history','Flight log',''],['pilot','Pilot profiles',''],['voice','ATC radio',''],['settings','Graphics','Shift G'],['controls','Controls','']]
   const links=navigation.map(([key,title,shortcut])=>'<button class=menuItem id="nav'+key+'"><span>'+title+'</span><small>'+(shortcut||'')+'</small></button>').join('')
   open('Menu','<label class="line backgroundChoice">Run in background<input type="checkbox" id="backgroundFlight"></label>'+
    '<small class="backgroundNote">Keep this tab open to continue flying while you switch apps. Press Esc in flight to pause.</small>'+
@@ -94,7 +111,7 @@ export function lobby({start,paint,quality,reset}){
   toggle.onchange=()=>{background=toggle.checked;save('background',background)}
   apply()
   const closeThen=id=>()=>{sheet.close();$(id).click()}
-  const pages={voice:()=>voiceSettings(open),lights:closeThen('lights'),settings,planes:hangar,jobs:career,history:log,pilot:profiles,plan:closeThen('routeButton'),resume:()=>sheet.close(),controls,camera:closeThen('exitFree'),gear:closeThen('gear'),switch:closeThen('view'),audio:closeThen('sound'),ap:closeThen('autoPilot'),main:closeThen('toHome')}
+  const pages={voice:()=>voiceSettings(open),lights:closeThen('lights'),settings,planes:hangar,jobs:tutorials,history:log,pilot:profiles,plan:closeThen('routeButton'),resume:()=>sheet.close(),controls,camera:closeThen('exitFree'),gear:closeThen('gear'),switch:closeThen('view'),audio:closeThen('sound'),ap:closeThen('autoPilot'),main:closeThen('toHome')}
   for(const [key] of navigation)$('nav'+key).onclick=pages[key]
  }
  sheet.addEventListener?.('close',stopPreview)
@@ -108,10 +125,10 @@ export function lobby({start,paint,quality,reset}){
  const cycle=d=>()=>{const u=user();u.model=(u.model+d+fleet.length)%fleet.length;persist();refresh()}
  $('prevAir').onclick=cycle(-1);$('nextAir').onclick=cycle(1)
  $('stunts').onclick=()=>start({...plan(1,1),stunt:true},'Clear',15,false,true)
- $('profile').onclick=profiles;$('hangar').onclick=hangar;$('career').onclick=career;$('log').onclick=log
+ $('profile').onclick=profiles;$('hangar').onclick=hangar;$('tutorials').onclick=tutorials;$('log').onclick=log
  $('quick').onclick=()=>start(...missionPlan(0).slice(0,5))
  $('free').onclick=()=>$('routeButton').click()
  $('toHome').onclick=()=>{reset();home.hidden=false;document.body.classList.add('lounge');refresh()}
  refresh();apply()
- return {finish,settings,drawer,controls,user,leave(){home.hidden=true;document.body.classList.remove('lounge')},get background(){return background},get home(){return !home.hidden},get paused(){return sheet.open||!home.hidden}}
+ return {completeLesson,tutorials,finish,settings,drawer,controls,user,leave(){home.hidden=true;document.body.classList.remove('lounge')},get background(){return background},get home(){return !home.hidden},get paused(){return sheet.open||!home.hidden}}
 }

@@ -25,20 +25,21 @@ button{justify-content:center;font:600 13px Cabinet Grotesk;cursor:pointer;paddi
 .debrief p{font-size:.94rem;line-height:1.35;margin:.65rem 0;color:#ffdaa1}
 .debrief small{display:block;margin-top:.75rem}
 @media(max-width:600px){#home .brand,.brand{font-size:clamp(15px,4vw,21px);letter-spacing:1.2px;gap:6px}.brand svg{width:32px}}
-</style><link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="instruments.css">
+</style><link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="instruments.css"><link rel=stylesheet href="tutorial.css">
 <body class="lounge"><section id=home>
 <div class=topline>
 <div class=line><button id=hamburger aria-label="Open menu" title="Menu (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5H23M1 12H23M1 19H23"/></svg></button><div class=brand><svg viewBox="0 0 46 34" fill="currentColor"><path d="M0 30 29 2 44 30H33L26 15 11 30Z"/><path fill="white" d="M17 30 26 21 30 30Z"/></svg>AERVELYS</div></div>
 <button id=profile><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><span><span id=pilotName></span><small id=rank></small></span></button></div>
 <main><div class=eyebrow>ASTERIA ISLANDS</div><h1>Free flight</h1>
 <p>9 airports &nbsp; / &nbsp; 72 routes &nbsp; / &nbsp; 21 aircraft &amp; variants</p>
+<button id=tutorials>Tutorials <b id=progress></b><span><svg viewBox="0 0 24 24"><path d="M1 9l11-5 11 5-11 5zM5 11v6q7 5 14 0v-6M23 9v8"/></svg></span></button>
 <button id=free>Plan a flight <span><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 3v16M15 5v16"/></svg></span></button>
 <button id=quick>Practice landing <span><svg viewBox="0 0 24 24"><path d="M2 20h20M3 6l1 5 15 5c3 1 4-2 1-3l-5-2-4-8-2-1 1 8-5-2z"/></svg></span></button>
 <button id=stunts>Stunt flight <span><svg viewBox="0 0 24 24"><path d="M2 18C26 17 22 3 13 3 2 3 5 22 22 19"/></svg></span></button>
 <div id=storageNote></div></main>
 <div class=homeFoot>
 <div class=line><button id=prevAir aria-label="Previous aircraft">Prev</button><button id=hangar><span><small>HANGAR</small><span id=model></span></span></button><button id=nextAir aria-label="Next aircraft">Next</button></div>
-<div class=line><button id=career>Career <b id=progress></b></button><button id=log>Flight log</button></div>
+<div class=line><button id=log>Flight log</button></div>
 </div></section>
 <dialog id=sheet aria-labelledby=sheetTitle><div class="line drawerHead"><button id=backSheet aria-label="Back to menu">Menu</button><h2 id=sheetTitle></h2><button id=closeSheet aria-label="Close">×</button></div><div id=content></div></dialog>
 <button id=modelStatus hidden role=status></button><span id=fps hidden></span>
@@ -53,7 +54,11 @@ button{justify-content:center;font:600 13px Cabinet Grotesk;cursor:pointer;paddi
 <button id=gear title="Landing gear (G)" aria-label="Landing gear">
 <svg viewBox="0 0 24 24"><path d="M5 3h14M12 3v10M6 3l6 7 6-7"/><circle cx="12" cy="17" r="4"/></svg><i></i><span id=gearText></span><kbd>G</kbd></button>
 <div id=freeTools hidden><span id=freeHint></span><button id=detach></button><button id=exitFree title="Leave free camera (V)">Exit <kbd>V</kbd></button></div>
-<dialog id=planner>
+<aside id=coach hidden aria-label="Flight instructor">
+<div class=lessonNav><strong id=lessonName></strong><button id=restartLesson>Restart</button><button id=skipLesson>Skip tutorial</button></div>
+<div id=task aria-live=polite><div id=keyCaps></div><div><b id=objective></b><p id=instruction></p></div></div>
+<button id=nextLesson hidden></button></aside>
+<dialog id=planner><p id=planHelp hidden>Choose two airports, routing, cruise level and weather. Read each leg’s heading, altitude in feet and distance in nautical miles. Close to continue training. Starting a flight exits training.</p>
 <div class=line><small><b>ASTERIA &nbsp; / &nbsp; REGIONAL FLIGHTS</b></small><button id=closePlan aria-label="Close">×</button></div>
 <h2>Flight plan</h2>
 <svg id=chart viewBox="0 0 450 200" role=img aria-label="Asteria route chart"></svg><div class="pair airports"><label>FROM<select id=origin></select></label><button id=swap aria-label="Swap airports">Swap</button><label>TO<select id=dest></select></label></div>
@@ -70,7 +75,7 @@ button{justify-content:center;font:600 13px Cabinet Grotesk;cursor:pointer;paddi
 <section id=deck><canvas id=att aria-label="Primary flight display"></canvas>
 <div id=switches><div class=line><small>POWER</small><b id=pct></b></div><input id=power type=range min=0 max=100 aria-label="Throttle">
 <button id=flap></button><button id=brake>BRAKE</button></div></section><section id=stats class=glass></section><section id=radio class=glass><div class=line><small><b id=station>● NOVA TOWER</b></small><small id=freq>118.70 MHz</small></div><div id=msg></div><button id=call></button></section></footer>
-<dialog id=menu><h2 id=title></h2><div id=report></div><button id=start>Resume flight</button><button id=toHome>Main menu</button><button id=pauseGraphics>Graphics</button><button id=replan>Plan new flight</button><button id=approach>Restart on final approach</button><button id=runway>Start on runway 09</button><div id=guide></div></dialog>
+<dialog id=menu><h2 id=title></h2><div id=report></div><button id=courseNext hidden></button><button id=start>Resume flight</button><button id=toHome>Main menu</button><button id=pauseGraphics>Graphics</button><button id=replan>Plan new flight</button><button id=approach>Restart on final approach</button><button id=runway>Start on runway 09</button><div id=guide></div></dialog>
 <script type=module>
  // Paint runway signs and aircraft lettering only after the webfont is ready.
  try{await document.fonts.load('600 16px "Cabinet Grotesk"')}catch{}

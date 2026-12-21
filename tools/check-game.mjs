@@ -23,12 +23,12 @@ function node(){
 }
 const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8')
 for(const found of html.matchAll(/\bid=([\w-]+)/g))lookup(found[1])
-Object.assign(globalThis,{window:globalThis,onkeydown:null,onkeyup:null,onblur:null,onresize:null,devicePixelRatio:1,innerWidth:1420,innerHeight:800,document:{hidden:false,addEventListener:globalThis.addEventListener,body:{classList:{add(){},remove(){},toggle(){}},prepend(){}},createElement:node,getElementById:lookup},requestAnimationFrame(fn){frame=fn}})
+Object.assign(globalThis,{window:globalThis,onkeydown:null,onkeyup:null,onblur:null,onresize:null,devicePixelRatio:1,innerWidth:1420,innerHeight:800,document:{cookie:"",hidden:false,addEventListener:globalThis.addEventListener,body:{classList:{add(){},remove(){},toggle(){}},prepend(){}},createElement:node,getElementById:lookup},requestAnimationFrame(fn){frame=fn}})
 registerHooks({load(url,context,next){
  const module=next(url,context)
  if(url.endsWith('/world.js'))return {...module,source:String(module.source).replace('new T.WebGLRenderer({antialias:true})','{domElement:{},shadowMap:{},setPixelRatio(){},setSize(){},render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')+'\nexport {jumbo}'}
  if(url.endsWith('/apron-traffic.js'))return {...module,source:String(module.source).replace('load=Math.random()', 'load=globalThis.testLoad')}
- if(url.endsWith('/main.js'))return {...module,source:String(module.source)+'\nexport {groundWait,trafficId,missed,crash,warnings,lastCall,pending,skyTraffic,traffic,p,start,mode,render,update,auto,ui,active,route,clearance,readback,ended,clock,touch,k,free,inside,lens,braking}'}
+ if(url.endsWith('/main.js'))return {...module,source:String(module.source)+'\nexport {lesson,teach,coachFrame,groundWait,trafficId,missed,crash,warnings,lastCall,pending,skyTraffic,traffic,p,start,mode,render,update,auto,ui,active,route,clearance,readback,ended,clock,touch,k,free,inside,lens,braking}'}
  return module
 }})
 globalThis.testLoad=.55
@@ -39,6 +39,44 @@ assert.ok(jumbo.ready)
 const el=elements,key=code=>onkeydown({code,preventDefault(){}})
 sim.render()
 assert.equal(sim.ui.user().model,5)
+assert.equal(sim.lesson.id,0)
+assert.match(document.cookie,/aervelys_visited=1/)
+const trainTick=()=>{sim.update(1/60);sim.coachFrame()}
+for(const code of ['KeyS','KeyW','KeyA','KeyD','ArrowUp','ArrowDown','KeyX','KeyZ','KeyQ','KeyE']){
+ const title=el.objective.textContent
+ key(code)
+ for(let i=0;i<150&&title===el.objective.textContent;i++)trainTick()
+ onkeyup({code})
+ assert.notEqual(el.objective.textContent,title,code)
+}
+assert.ok(sim.lesson.done)
+el.nextLesson.click()
+for(const code of ['KeyC','KeyV','Space','KeyV','KeyL','KeyM','KeyM']){key(code);sim.coachFrame()}
+assert.ok(sim.lesson.done)
+el.nextLesson.click()
+key('KeyP');sim.coachFrame();el.closePlan.click();sim.coachFrame()
+key('KeyM');sim.coachFrame();key('KeyM');sim.coachFrame()
+assert.ok(sim.lesson.done)
+for(let i=3;i<=9;i++){
+ sim.teach(i);trainTick();sim.render()
+ assert.equal(sim.mode,['gate','departure','cruise','arrival','arrival','landing','stunt'][i-3])
+ if(i===5){
+  key('KeyR');key('KeyM');trainTick();key('KeyM')
+  for(let j=0;j<3500&&sim.pending!=='climb';j++)trainTick()
+  assert.equal(sim.pending,'climb');key('KeyT');trainTick();assert.ok(sim.lesson.done)
+ }
+ if(i===7)assert.ok(sim.missed)
+ if(i===8)assert.equal(sim.pending,'vacate')
+ if(i===9){
+  key('KeyD')
+  for(let j=0;j<1200&&!sim.lesson.done;j++)trainTick()
+  onkeyup({code:'KeyD'});assert.ok(sim.lesson.done)
+ }
+}
+el.skipLesson.click()
+assert.ok(sim.ui.home&&!sim.lesson)
+assert.equal(sim.ui.user().flights,0)
+console.log('All training scenarios started, four drills and traffic readback completed.')
 el.stunts.click()
 const pointer={button:0,target:renderer.domElement,clientX:30,clientY:20,pointerId:5,preventDefault(){}}
 function drag(){
