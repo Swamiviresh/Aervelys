@@ -15,6 +15,7 @@ export function moveGear(p,dt){
 export function managedGear(p,r){
  if(!p.spec.gearTime)return
  if(p.ground)p.gearDown=true
+ else if(p.circuit)p.gearDown=p.y<45||['Base','Intercept','Final'].includes(p.circuit.points[p.circuit.index].leg)
  else if(p.z+r.length<=5700)p.gearDown=true
  else if(p.y>18&&p.vy>=0||p.y>100)p.gearDown=false
 }

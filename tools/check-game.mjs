@@ -178,11 +178,11 @@ assert.ok(airliner()&&sim.p.y-airliner().y>285)
 tick(8,.05)
 assert.ok(!sim.skyTraffic.conflict&&sim.p.ap.alt!==cross.target)
 assert.deepEqual(sim.lastCall,['trafficClear'])
-for(let i=0;i<6000&&sim.auto&&!sim.ended;i++){
+for(let i=0;i<6000&&sim.mode==='cruise'&&!sim.ended;i++){
  if(sim.pending==='climb')key('KeyT')
  tick(.1,.05)
 }
-assert.ok(!sim.ended&&!sim.auto&&sim.mode==='arrival'&&Math.abs(sim.p.y-222)<15)
+assert.ok(!sim.ended&&sim.auto&&sim.mode==='arrival'&&Math.abs(sim.p.y-222)<15)
 assert.equal(sim.trafficId,'NB42');assert.equal(sim.pending,'')
 key('KeyT');assert.ok(!sim.clearance)
 waitForCall('runway',38)
@@ -256,8 +256,10 @@ for(const sign of [1,-1]){
   key('KeyB');tick(3);assert.equal(p.v,0);release('KeyB')
   sim.render();tick(90,1/30);assert.equal(sim.mode,'secure')
   key('KeyT');tick(5.2);assert.equal(sim.mode,'ready')
-  assert.ok(!sim.pending&&sim.groundWait==='taxi')
-  key('KeyT');tick(3);assert.equal(sim.mode,'ready');assert.equal(p.v,0)
+  if(sim.groundWait==='taxi'){
+   assert.ok(sim.traffic.some(a=>a.id===sim.trafficId&&Math.abs(a.x-p.x)<51&&Math.abs(a.z-p.z)<101))
+   key('KeyT');assert.ok(!sim.clearance)
+  }else assert.equal(sim.pending,'taxi')
   waitForCall('taxi',40)
   key('KeyT');tick(1);assert.equal(sim.mode,'taxiOut')
   key('KeyR');assert.ok(!sim.auto);assert.equal(p.v,0)
@@ -270,12 +272,13 @@ for(const sign of [1,-1]){
   key('KeyB');tick(5);release('KeyB')
   // Stop on Bravo before placing the aircraft at the runway hold line.
   // Never teleport through an aircraft moving across the entry.
-  ;[p.x,p.z]=worldPoint(r,218,entry(r)-85*sign);p.v=p.throttle=0;p.heading=Math.PI
+  ;[p.x,p.z]=worldPoint(r,218,entry(r)-75*sign);p.v=p.throttle=0;p.heading=Math.PI
   tick(.1)
   if(sim.groundWait==='crossing'){
    key('KeyT');assert.equal(sim.groundWait,'crossing')
    waitForCall('resumeTaxi',60);key('KeyT');assert.equal(sim.braking,false)
   }
+  tick(20,.05) // transit from Bravo to the hold line
   // Initialise at the hold line to exercise clearances independently of steering.
   ;[p.x,p.z]=worldPoint(r,72,entry(r));p.v=p.throttle=0;p.heading=-sign*Math.PI/2
   tick(.1)
@@ -291,8 +294,11 @@ for(const sign of [1,-1]){
   }
   assert.equal(sim.mode,'departure')
   key('KeyR');assert.ok(!sim.auto)
-  assert.ok(!sim.clearance&&!sim.pending&&sim.trafficId)
-  key('KeyT');tick(2);assert.ok(!sim.clearance&&p.v===0)
+  assert.ok(!sim.clearance)
+  if(!sim.pending){
+   assert.ok(sim.traffic.some(a=>a.id===sim.trafficId&&(a.blocking||a.state==='away')))
+   key('KeyT');assert.ok(!sim.clearance&&p.v===0)
+  }
   waitForCall('runway',70)
   assert.ok(!sim.clearance);assert.equal(sim.pending,'runway');assert.deepEqual(sim.lastCall,['wind0','takeoff'+r.rwy]);assert.ok(el.msg.textContent.includes('Runway '+r.rwy))
   key('KeyT');assert.ok(sim.clearance&&sim.readback)
@@ -307,9 +313,9 @@ for(const sign of [1,-1]){
   for(let j=0;j<4000&&p.y<130&&!sim.ended;j++)tick(1/120)
   key('KeyR');assert.ok(sim.auto)
   key('KeyX');assert.ok(!sim.auto);release('KeyX');key('KeyR')
-  for(let j=0;j<9000&&sim.auto;j++)tick(.1,.05)
-  assert.ok(!sim.auto&&sim.mode==='arrival'&&!sim.ended&&p.z+r.length<=handoff)
-  sim.render();key('KeyR');assert.ok(!sim.auto)
+  for(let j=0;j<9000&&sim.mode==='cruise';j++)tick(.1,.05)
+  assert.ok(sim.auto&&sim.mode==='arrival'&&!sim.ended&&p.z+r.length<=handoff)
+  sim.render();assert.ok(sim.auto)
   if(globalThis.testLoad<.32)assert.equal(sim.pending,'runway')
   else{
    assert.equal(sim.trafficId,'NB42');assert.deepEqual(sim.lastCall,['traffic'])
@@ -319,6 +325,9 @@ for(const sign of [1,-1]){
   assert.ok(!sim.clearance);assert.equal(sim.pending,'runway');assert.deepEqual(sim.lastCall,['wind0','land'+r.rwy])
   key('KeyT');assert.ok(sim.clearance&&sim.readback)
   assert.ok(p.gear===1&&p.flaps&&Math.abs(p.x-r.x)<5)
+  for(let j=0;j<1200&&sim.auto;j++)tick(.1,.05)
+  assert.ok(!sim.auto&&p.y<=121.92&&p.y>75)
+  key('KeyR');assert.ok(!sim.auto)
   // Fly an unassisted, stabilised final. Flare just above the pavement.
   for(let j=0;j<20000&&p.y>4&&!sim.ended;j++)tick(1/120)
   assert.ok(p.y<4.1&&!sim.ended)
@@ -351,6 +360,21 @@ Object.assign(sim.p,{z:1800,y:104,vy:-2.5})
 tick(.05)
 assert.ok(!sim.missed&&!sim.clearance)
 assert.deepEqual(sim.lastCall,['traffic'])
+// A second missed approach, flown through the actual game loop.
+sim.start(plan(4,5),'Clear',12,false,true)
+Object.assign(sim.p,{z:350,y:23,vy:-3,v:72})
+tick(.05);sim.render()
+assert.ok(sim.p.circuit&&sim.missed&&el.routeText.textContent.includes('Go around'))
+el.routeButton.click();assert.ok(el.legs.textContent.includes('Downwind')&&el.brief.textContent.includes('RWY 27'));el.closePlan.click()
+key('KeyR');assert.ok(!sim.auto)
+Object.assign(sim.p,{z:-1050,y:133,vy:6})
+key('KeyR');assert.ok(sim.auto)
+for(let i=0;i<8500&&sim.auto&&!sim.pending;i++)tick(.1,.05)
+assert.ok(!sim.missed&&!sim.p.circuit&&sim.auto&&sim.pending==='runway'&&!sim.clearance, [sim.mode,sim.p.x,sim.p.z,sim.p.y,sim.pending].join())
+key('KeyT')
+for(let i=0;i<1200&&sim.auto;i++)tick(.1,.05)
+assert.ok(!sim.auto&&sim.clearance&&sim.p.y<=121.92&&sim.p.y>121&&sim.p.gear===1)
+key('KeyR');assert.ok(!sim.auto)
 console.log('Busy final, go-around and rejoining the circuit passed.')
 console.log('All aircraft passed tug, clearance, climb, AP limits, manual flare, braking and docking scenarios on both headings.')
 function hidden(value){

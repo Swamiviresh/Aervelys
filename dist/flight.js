@@ -3,7 +3,7 @@ import {fleet} from './fleet.js'
 export const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export function spawn(ground,model=0){
- const spec=fleet[model],range=spec.jet?3900:2200
+ const spec=fleet[model],range=spec.jet?3900:3100
  return {spec,power:spec.power,x:0,y:ground?0:(range+70)*.052,z:ground?-65:range,
   v:ground?0:spec.ref,vy:ground?0:-spec.ref*.052,heading:0,pitch:0,roll:0,throttle:ground?0:(spec.gearTime?1.44:1.25)/spec.power,
   pitchRate:0,steer:0,gear:1,gearDown:true,flaps:!ground,ground,stall:false,pitchTime:0,rollTime:0,attitude:new Quaternion(),aero:false}

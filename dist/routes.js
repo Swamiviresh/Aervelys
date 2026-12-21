@@ -1,4 +1,5 @@
 import {clamp,wrap} from './flight.js'
+import {circuitTarget} from './circuit.js'
 // Airport positions in metres east and north of Nova Bay.
 export const ports=[
  ['Vela','VELA','120.35',-12,0,.85,.89,.63,'Wind coast'],
@@ -47,7 +48,7 @@ export function plan(from,to,signOverride=1,via=0,level=0){
   fix('BAYES',r.begin+corridor*.81,'Descent')
  }
  fix('ISLET',r.end,'Arrival',328)
- fix('FIN'+r.rwy,length-handoff,'Manual',(.052*(handoff+70)))
+ fix('FIN'+r.rwy,length-handoff,'Final',(.052*(handoff+70)))
  fix(b.code,length,'RWY '+r.rwy,0)
  r.cruise=Math.max(...r.fixes.map(f=>f.h))
  for(let i=1;i<r.fixes.length-2;i++){
@@ -71,7 +72,7 @@ export function altitude(r,left){
 export function guidance(p,r){
  const left=r.length+p.z,dx=r.x-p.x
  // Keep the final fix active right up to the tower handoff.
- const next=r.fixes.find(f=>f.s> -p.z+(f.phase==='Manual'?0:30)&&f.s>0)??{s:r.length,x:r.x,h:0,id:ports[r.to].code}
+ const next=r.fixes.find(f=>f.s> -p.z+(f.phase==='Final'?0:30)&&f.s>0)??{s:r.length,x:r.x,h:0,id:ports[r.to].code}
  const ahead=left>handoff?Math.min(left,Math.max(400,p.v*7)):left
  const x=left>handoff?track(r,ahead-p.z)-p.x:dx
  const bearing=(r.course+Math.atan2(x,ahead)*180/Math.PI+360)%360
@@ -84,7 +85,11 @@ export function climate(preset,start,cycle,t){
  const wind=wet*(1.65+.6*Math.sin(t*.21)+.3*Math.cos(.56*t))
  return {hour,day,wet,wind,mist:preset==='Mist',label:wet>.68?'Rain':wet>.15?'Mist':'Clear'}
 }
-export const canEngage=(p,r)=>!p.ground&&p.y>=122&&r.length+p.z>handoff&&r.length>0
+// All Asteria runway thresholds are at y=0. Radio handoff is independent of AP.
+export const apFloor=400*.3048
+export const canEngage=(p,r)=>!p.ground&&p.y>apFloor&&(
+ !!p.circuit||r.length+p.z>0&&(r.length+p.z>handoff||Math.cos(p.heading)>.85)
+)
 export function engage(p,r){
  if(!canEngage(p,r))return false
  p.ap={phase:'Capture',speed:p.v,alt:p.y}
@@ -112,15 +117,21 @@ export function assist(p,r,wx,dt,assigned=null){
   speed=Math.min(speed,a.ref+Math.max(0,left-5200)*.009)
   if(r.x&&r.length<31000)speed=Math.min(speed,a.ref*1.22)
  }
+ if(p.circuit){
+  const fix=circuitTarget(p)
+  desired=Math.atan2(fix.x-p.x,p.z-fix.z)
+  target=fix.h;phase=fix.leg;speed=a.ref*1.06
+ }
  ap.phase=phase;ap.speed=speed;ap.alt=target
- p.flaps=final
+ p.flaps=!!p.circuit||final
  const wind=Math.asin(clamp(-wx.wind*Math.cos(desired)/Math.max(18,p.v),-.25,.25))
  const err=wrap(desired+wind-p.heading)
  const cmd=clamp(err*.61,-.31,.31)
- const bank=clamp(Math.atan(cmd*p.v/9.81),-.75,.75)
+ const limit=p.circuit?.54:.75
+ const bank=clamp(Math.atan(cmd*p.v/9.81),-limit,limit)
  p.roll=wrap(p.roll+clamp(wrap(bank-p.roll)*3,-1.5,1.5)*dt)
  p.heading=wrap(p.heading+9.81*Math.tan(clamp(p.roll,-.78,.78))/Math.max(16,p.v)*dt)
- const slope=assigned!==null?0:(target-altitude(r,left-20))/20
+ const slope=p.circuit||assigned!==null?0:(target-altitude(r,left-20))/20
  const feed=-slope*p.v*Math.cos(p.heading)
  const climbLimit=Math.max(5,p.v*.215)
  let vertical=clamp(feed+clamp((target-p.y)*.31,-climbLimit,climbLimit),-climbLimit,climbLimit)

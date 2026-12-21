@@ -18,7 +18,7 @@ function relief(){
  return canvas
 }
 export function minimap(canvas,p,traffic,r,mode,large,inbound,trafficId=''){
- const t=performance.now(),state=mode+large+r.from+r.to
+ const t=performance.now(),state=mode+large+r.from+r.to+!!p.circuit
  if(previous===state&&t-last<66)return
  previous=state;last=t
  const w=large?540:224,h=large?395:178
@@ -27,12 +27,13 @@ export function minimap(canvas,p,traffic,r,mode,large,inbound,trafficId=''){
  c.setTransform(2,0,0,2,0,0)
  c.fillStyle='#092537';c.fillRect(0,0,w,h)
  const start=ports[r.from],port=ports[inbound?r.to:r.from],s=r.sign
- const ground=p.ground,span=ground?(large?2300:635):(large?Math.max(15500,r.length*1.26,Math.abs(r.x)*1.7):Math.min(28000,Math.max(12300,p.y*12)))
+ const ground=p.ground,circuit=!ground&&p.circuit
+ const span=circuit?Math.max(20200,Math.abs(p.z+r.length+1000)*2.4,Math.abs(p.x-r.x+4100)*3.4):ground?(large?2300:635):(large?Math.max(15500,r.length*1.26,Math.abs(r.x)*1.7):Math.min(28000,Math.max(12300,p.y*12)))
  const scale=w/span
  const threshold=start.east+(s<0?1900:0)
  const east=threshold-s*p.z,south=-start.north+s*p.x
- const cx=large?(ground?port.east+950:r.length?threshold+s*r.length/2:east):east
- const cy=large?(ground?-port.north+125:r.length?-start.north+s*r.x/2:south):south
+ const cx=circuit?threshold+s*(r.length+1000):large?(ground?port.east+950:r.length?threshold+s*r.length/2:east):east
+ const cy=circuit?-start.north+s*(r.x-4100):large?(ground?-port.north+125:r.length?-start.north+s*r.x/2:south):south
  const X=x=>w/2+(x-cx)*scale,Y=y=>h/2+(y-cy)*scale
  const point=(x,z)=>[X(threshold-s*z),Y(-start.north+s*x)]
  function label(text,x,y,color=frost,size=11,align='center'){
@@ -87,14 +88,24 @@ export function minimap(canvas,p,traffic,r,mode,large,inbound,trafficId=''){
    line([[X(a.east),y],[X(a.east+1900),y]],frost,3)
    if(!large||a===start||a===ports[r.to])label(a.code,x,y-10,frost)
   }
-  const nav=[]
-  if(r.length)for(let i=0;i<=120;i++){const d=i*r.length/120;nav.push(point(track(r,d),-d))}
-  else nav.push(point(0,5100),point(0,0))
-  line(nav,mint,2)
-  for(const fix of r.fixes.slice(1,-1)){
-   const [x,y]=point(fix.x,-fix.s)
-   disc(x,y,3,gold)
-   if(large&&span<58000||!large&&fix.s> -p.z&&fix.s+p.z<.45*span)label(fix.id,x,y+14,gold,10)
+  if(circuit){
+   const {points,index}=circuit
+   const path=points.map(f=>point(f.x,f.z))
+   line([point(r.x,-r.length),...path], '#78949d',1)
+   line([point(p.x,p.z),...path.slice(index),point(r.x,-r.length)],mint,2)
+   disc(...path[index],3,gold)
+   const [x,y]=path[index]
+   label(points[index].leg,x,y+14,gold,10)
+  }else{
+   const nav=[]
+   if(r.length)for(let i=0;i<=120;i++){const d=i*r.length/120;nav.push(point(track(r,d),-d))}
+   else nav.push(point(0,5100),point(0,0))
+   line(nav,mint,2)
+   for(const fix of r.fixes.slice(1,-1)){
+    const [x,y]=point(fix.x,-fix.s)
+    disc(x,y,3,gold)
+    if(large&&span<58000||!large&&fix.s> -p.z&&fix.s+p.z<.45*span)label(fix.id,x,y+14,gold,10)
+   }
   }
  }
  const labels=[]
@@ -151,7 +162,7 @@ export function minimap(canvas,p,traffic,r,mode,large,inbound,trafficId=''){
  for(const [a,b] of [[0,-12],[2,-8],[2,-3],[11,2],[11,4],[2,2],[1.5,7],[5,9],[5,10],[0,9],[-5,10],[-5,9],[-1.5,7],[-2,2],[-11,4],[-11,2],[-2,-3],[-2,-8]])c.lineTo(a,b)
  c.closePath();c.strokeStyle='#0b2032';c.lineWidth=2;c.stroke();c.fillStyle=mint;c.fill();c.restore()
  label('N ↑',w-9,17,mint,11,'right')
- label(ground?port.code+' · GND':'NAV',10,17,frost,11,'left')
+ label(ground?port.code+' · GND':circuit?'GO AROUND':'NAV',10,17,frost,11,'left')
  const dist=ground?(large?250:100):1852*Math.max(1,Math.round(span/1852/5))
  line([[10,h-12],[10+dist*scale,h-12]],frost,2)
  label(ground?dist+' m':dist/1852+' NM',10,h-18,frost,10,'left')

@@ -23,10 +23,10 @@ for(const sign of [1,-1])for(const stand of stands)for(const wait of times){
   if(mode==='gate'&&t>=wait&&release===null&&!sim.pushBlocker())release=t+8
   if(release!==null&&t>=release&&mode==='gate')mode='push'
   if(mode==='push'&&pushStep(p,path,false,dt)){mode='ready';changed=t}
-  if(mode==='ready'&&t>changed+7&&!sim.taxiBlocker())mode='taxiOut'
+  if(mode==='ready'&&t>changed+7&&!sim.taxiBlocker(p))mode='taxiOut'
   if(mode==='taxiOut'){
    const e=sign===1?-60:-70
-   if(p.z<e)p.z=Math.min(e,p.z+dt*7)
+   if(p.z<e){if(e-p.z>80||!sim.turnBlocker())p.z=Math.min(e,p.z+dt*7)}
    else p.x=sign*Math.max(94,p.x*sign-dt*6)
   }
   const list=sim.step(dt,p,mode)
@@ -59,3 +59,39 @@ for(const sign of [1,-1])for(const phase of ['departure','arrival'])for(const lo
  }
 }
 console.log(cases,'stand, queue and departure tests passed. Minimum AI centre spacing',min.toFixed(1),'m.')
+
+// Port Sol A4, runway 27. At 32 kt the old speed multiplier reserved
+// the runway more than 500 m away while Bravo was still independent.
+{
+ const r=plan(4,5),p=spawn(true,5)
+ r.stand=4
+ const sim=apronTraffic(r,'gate',false,.55)
+ Object.assign(p,{x:-218,z:-420,v:16.46,heading:Math.PI})
+ const rolls=[],lined=new Set()
+ let checks=0
+ for(let i=0;i<3200;i++){
+  const list=sim.step(.1,p,'taxiOut')
+  if(list.some(a=>a.id==='AS64'&&a.state==='holding')){
+   assert.equal(sim.taxiBlocker(p),'')
+   checks++
+  }
+  for(const a of list){
+   if(a.state==='linedUp')lined.add(a.id)
+   if(a.state==='roll'&&!rolls.includes(a.id)){
+    assert.ok(lined.has(a.id))
+    rolls.push(a.id)
+   }
+  }
+  if(rolls.length===2)break
+ }
+ assert.ok(checks>0)
+ assert.deepEqual(rolls,['AS64','VL15'])
+ Object.assign(p,{z:-145,v:0})
+ for(let i=0;i<1600;i++){
+  const list=sim.step(.1,p,'taxiOut')
+  assert.ok(!list.some(a=>a.id==='KS83'&&a.blocking))
+ }
+ assert.equal(sim.departureBlocker(),'')
+ assert.equal(sim.turnBlocker(),'')
+ console.log('PSOL A4 Bravo clear. AS64 and VL15 departed in sequence before the player reached the turn.')
+}

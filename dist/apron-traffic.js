@@ -16,7 +16,7 @@ function jet(slot,id,x,z,heading,v=0){
  return {slot,id,x,z,heading,v,spec,y:0,vy:0,gear:1,steer:0,pitch:0,throttle:.06,state:'parked',yielding:false}
 }
 const landing=a=>a.state==='approach'||a.state==='rollout'
-const blocking=a=>a.state==='lineup'||a.state==='roll'||a.state==='rollout'||
+const blocking=a=>a.state==='lineup'||a.state==='linedUp'||a.state==='roll'||a.state==='rollout'||
  a.state==='approach'&&a.z<320||a.state==='vacating'&&a.x<58
 const active=a=>a.state!=='parked'&&a.state!=='gone'&&a.state!=='away'
 
@@ -70,36 +70,23 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
   return a
  }
  let arrival=phase==='gate'?arrive():null
- // Release one outbound aircraft at a time from Bravo into the
- // departure stream. The queue moves as the lead flight crosses Alpha,
- // lines up and starts its roll. A slot cannot be stolen once offered.
- let meter,releaseAt=0,previousDeparture='',lineReady=0
  function pushBlocker(){
   if(ramp?.state==='inbound'&&Math.sign(rampGate-standZ)*(ramp.z-standZ)<79)return ramp.id
   return jets.find(a=>a.x>152&&a.x<290&&Math.abs(a.z-standZ+27)<96&&
    (a.state==='vacating'||a.state==='push'))?.id
  }
- function taxiBlocker(){
-  if(!meter){
-   const lead=jets.find(a=>a.state==='lineup'||a.state==='roll')||
-    jets.find(a=>a.state==='holding'||a.state==='taxi')
-   if(!lead)return ''
-   const mark=lead.state==='roll'?Math.min(64,lead.v+24):lead.x>90?75:0
-   // Bravo is independent of Alpha. Reserve the next gap without
-   // holding a distant aircraft at the tug for an entire takeoff.
-   meter={lead,mark,until:elapsed+8+load*7}
-  }
-  const {lead,mark,until}=meter
-  const passed=lead.state==='away'||lead.state==='gone'||(lead.state==='roll'?lead.v>=mark:lead.state==='lineup'&&lead.x<mark)
-  if(elapsed<until||(!passed&&elapsed<until+18))return lead.id
-  return ''
+ // Alpha parallels Bravo. Hold for traffic in the Bravo corridor only.
+ function taxiBlocker(p){
+  const z=p.z-originZ
+  return jets.find(a=>['inbound','vacating','push'].includes(a.state)&&
+   Math.abs(a.x-bravo)<50&&a.z>z-24&&a.z<z+100&&!a.yielding)?.id||''
  }
  function departureBlocker(){
-  // The runway can be free for line-up while the preceding aircraft
-  // is still within the initial climb separation window.
-  if(!lineReady)lineReady=elapsed+7+load*8
-  if(elapsed<releaseAt)return previousDeparture
-  return elapsed<lineReady?'slot':''
+  // Only a preceding departure still in the initial climb delays a roll.
+  return jets.find(a=>a.state==='away'&&a.z> -3000&&a.y<150)?.id||''
+ }
+ function turnBlocker(){
+  return jets.find(a=>a.state==='lineup'&&a.x>60)?.id||''
  }
  function request(a){
   taxiTo(a,[[alpha,a.z-spec.axle],[alpha,e],[0,e],[0,e-47+spec.axle]],'lineup')
@@ -125,9 +112,11 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
    a.y+=dt*a.vy;a.z-=dt*a.v
    a.gear=clamp(1-(a.y-24)/55,0,1)
    if(a.y>40&&a.state==='roll'){
-    a.state='away';previousDeparture=a.id;releaseAt=elapsed+42+load*18
+    a.state='away'
    }
    if(a.z< -10500)a.state='gone'
+  }else if(a.state==='linedUp'){
+   if(!departureBlocker())a.state='roll'
   }else if(a.state==='restart'){
    if(elapsed>=a.readyAt)outbound(a)
   }else if(a.state==='holding'){
@@ -164,7 +153,7 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
    }
    if(done){
     if(a.state==='vacating'||a.state==='inbound'){a.state='parked';a.throttle=0;a.readyAt=elapsed+100}
-    else if(a.state==='lineup')a.state='roll'
+    else if(a.state==='lineup')a.state='linedUp'
     else a.state='holding'
    }
   }
@@ -175,7 +164,7 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
    x:originX+sign*a.x,z:originZ+a.z,y:a.y,vy:a.vy,v:a.v,heading:sign*a.heading,
    release:a.state==='restart'?elapsed+8-a.readyAt:0,
    pitch:a.pitch,gear:a.gear,steer:sign*a.steer,throttle:a.throttle,
-   stopped:a.yielding||a.state==='holding',parked:a.state==='parked'
+   stopped:a.yielding||a.state==='holding'||a.state==='linedUp',parked:a.state==='parked'
   }))
  }
  function step(dt,p,mode){
@@ -184,7 +173,9 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
   for(const a of jets)move(a,dt,u)
   const releasing=mode==='cruise'||mode==='taxiIn'&&u.x>90||mode==='docking'||mode==='parked'
   const apron=['gate','connect','push','release','secure','disconnect','ready','taxiOut'].includes(mode)
-  const priority=apron&&u.z>e-Math.max(250,p.v*28+45)||(!apron&&!releasing)||u.y<15&&u.x<65&&u.z> -1900
+  // Protect the shared turn and braking distance, leaving parallel lanes independent.
+  const nearTurn=mode==='taxiOut'&&u.z>=e-Math.max(110,85+p.v*p.v/8)
+  const priority=nearTurn||(!apron&&!releasing)||u.y<15&&u.x<65&&u.z> -1900
   if(priority)return list()
   // Reuse an arrival after turnaround. Reverse out, stop on the apron
   // and change direction before joining the queue on Alpha.
@@ -210,5 +201,5 @@ export function apronTraffic(r,phase,inbound=false,load=Math.random()){
   }
   return list()
  }
- return {step,list,pushBlocker,taxiBlocker,departureBlocker}
+ return {step,list,pushBlocker,taxiBlocker,turnBlocker,departureBlocker}
 }

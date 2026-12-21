@@ -23,7 +23,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 2. **Start at stand** enables the full ground sequence at both ends. Jets use moving bridges at A1–A6. A7 and A8 are remote stands. Light aircraft use apron service.
 3. Ground calls first. Confirm readiness for pushback with **T**. If Bravo is occupied, wait for Ground to call back automatically. Once the tug connects, press **T** to release the parking brake and **I** to start. Hold **B** to pause the push. Press **T** at the end to set the brake, then read back the taxi route with **T** when Ground issues it after the tug clears.
 4. Taxi by hand. Use around 12–18% power, **Q / E** for steering and **B** for brakes. Follow Bravo toward the assigned runway. Slow before turns. The gold line on the map marks the route. Stop short of the runway. Acknowledge the line-up instruction with **T**, line up manually and stop. Tower calls automatically when the runway is clear. Press **T** to accept takeoff clearance.
-5. Increase power, rotate with **S** at the suggested speed and climb. Use **R** above 400 ft to follow the route. **R** or a flight input disconnects. The final fix at 4.2 km automatically returns control. Fly the approach, flare, landing and rollout by hand. Wait for Tower and press **T** to accept landing clearance. Aim for two red and two white lights. More red means low. More white means high.
+5. Increase power, rotate with **S** at the suggested speed and climb. Use **R** above 400 ft to follow the route. **R** or a flight input disconnects. Tower handoff occurs at 4.2 km. Approach AP disconnects at 400 ft above the runway. On a go-around follow the new circuit on the map and press **R** above 400 ft for guidance. Read back the new landing clearance. Fly the flare, landing and rollout by hand. Wait for Tower and press **T** to accept landing clearance. Aim for two red and two white lights. More red means low. More white means high.
 6. Reduce to idle and brake. For stand flights acknowledge the taxi instruction below 27 kt, exit toward the terminal, follow the map and stop at the assigned stand facing the building. Press **T** to secure the aircraft and dock. Runway starts and practice approaches finish on stopping after touchdown.
 
 Hard touchdowns are recorded in the landing analysis. Continue the rollout and review the touchdown and braking data after stopping or parking.
@@ -46,7 +46,7 @@ On longer routes such as Nova Bay to Northstar, watch for an amber contact on th
 
 Press **M** to watch arrivals and the Alpha departure queue. Stand starts have eleven other aircraft, including an arrival taxiing past your stand. The radio identifies conflicting traffic and the map highlights it in amber when in range. Ground can hold pushback, delay taxi clearance or stop you on Bravo for crossing traffic. ATC calls again automatically. **T** acknowledges the next instruction and cannot skip a hold.
 
-Stop at the marked hold line. Once Tower authorizes line-up, acknowledge with **T**, line up manually and stop. Wait for a separate takeoff clearance while the preceding departure climbs away. On final, Tower can clear you immediately or ask you to continue the approach behind a landing aircraft. If the runway stays occupied on short final, fly the go-around manually and rejoin the circuit.
+Stop at the marked hold line. Once Tower authorizes line-up, acknowledge with **T**, line up manually and stop. Wait for a separate takeoff clearance while the preceding departure climbs away. On final, Tower can clear you immediately or ask you to continue the approach behind a landing aircraft. If the runway stays occupied on short final, climb on runway heading. The map redraws the circuit. Press **R** above 400 ft to follow it back to final.
 
 ## Background flight
 
@@ -62,7 +62,7 @@ Press **G** in flight or click the gear indicator. The A380 takes eight seconds 
 
 ## Implementation and tests
 
-Coordinates and speeds use metres and seconds internally. The HUD displays knots and feet. Flight dynamics, ATC, airframes and airport operations are simplified for play. The controller follows the planned path between climb and final. Fly missed approaches manually. It does not guarantee terrain clearance from every off-route position. Ocean reflections trace the terrain height field in a shader.
+Coordinates and speeds use metres and seconds internally. The HUD displays knots and feet. Flight dynamics, ATC, airframes and airport operations are simplified for play. The controller follows the planned path between climb and final. Start a missed approach manually and engage the circuit above 400 ft if desired. It does not guarantee terrain clearance from every off-route position. Ocean reflections trace the terrain height field in a shader.
 
 Run the test suites from this directory using Node.js 24.
 

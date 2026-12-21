@@ -18,7 +18,8 @@ import {missionPlan,load,save} from './career.js'
 import * as T from './three.module.min.js'
 import {panel} from './panel.js'
 import {contacts,occupied,airspace} from './traffic.js'
-import {plan,ports,climate,guidance,assist,engage,canEngage,handoff} from './routes.js'
+import {plan,ports,climate,guidance,assist,engage,canEngage,handoff,apFloor} from './routes.js'
+import {leftCircuit,circuitTarget,rejoined} from './circuit.js'
 import {setup} from './planner.js'
 import {scene,renderer,quality,customize,locate,atmosphere,surface,animateFlight,camera,plane,shadow,draw,height} from './world.js'
 import {step,spawn,rad} from './flight.js'
@@ -50,7 +51,7 @@ const ui=lobby({start,quality,paint:customize,reset:()=>{
 let clock=0,traffic=[],waiting=false,readback=false,braking=false
 let p,active=false,ended=false,inside=false,mode,clearance=false,audio,engine,sound=false,notice='',until=0
 $('stats').innerHTML=['IAS','ALT','V/S','PWR','FLAP','PITCH'].map((n,i)=>'<div><label>'+n+'</label><strong><span id="n'+i+'"></span><em>'+['KT','FT','FPM','%','°','°'][i]+'</em></strong></div>').join('')
-$('guide').innerHTML=[['Menu · Autopilot','H · R'],['Fine pitch up / down','X / Z'],['Landing gear · Flaps','G · F'],['Free camera','V'],['Orbit / Free fly','Space'],['Graphics · Engine start','Shift G · I'],['Pitch up / down','S / W'],['Bank left / right','A / D'],['Rudder & steering','Q / E'],['Power up / down','↑ / ↓'],['Wheel brakes','Hold B'],['Flight plan','P'],['Expand map · Lights','M · L'],['ATC reply · Camera · Pause','T · C · Esc']].map(([a,b])=>'<div class=line>'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>Flight continues when you switch tabs. Use Esc to pause or turn off Run in background in the menu. ATC calls automatically. Press T to acknowledge each clearance. During a traffic climb, fly the assigned altitude manually or let an engaged autopilot follow it after readback. At a stand, use T to confirm readiness and again to release brakes. I starts the engines. When the tug stops, T sets the parking brake. Read back the taxi route with T after disconnect. Use 12–18% power and ease off before turns. Follow the gold line on the map. Give way to moving jets. Stop at the runway hold line. Tower will call once traffic clears. Confirm line-up with T. Line up manually and read back takeoff clearance with T.</p><p>Fly takeoff and final by hand. Use R above 400 ft to follow your plan. At the final fix, fly the last 4.2 km yourself. ATC calls automatically. Press T to accept the landing clearance. After touchdown, reduce power, brake and acknowledge taxi below 27 kt. Stop nose-in at your stand and press T. Use L for Auto, All or Off. Hold S or W for a loop, A or D for a roll. Combine pitch and roll for a barrel roll. Tap X or Z to trim. Watch airspeed during vertical climbs.</p><p>Use G after liftoff and again well before landing. Wait for GEAR DOWN. Route mode extends gear and flaps before handoff. The Cessna, Kestrel, Twin Otter and Extra have fixed wheels.</p><p>V opens the free camera. Drag to orbit and scroll to zoom. Space switches to free flight for the camera. Drag to look, move with WASD, use Q / E to descend or rise, and hold Shift for speed. Space returns to the aircraft. Flying continues in both views.</p><p>On a standard controller use the left stick to fly, triggers for power, A for radio, B to brake, X for flaps Y for camera and the left bumper for landing gear.</p>'
+$('guide').innerHTML=[['Menu · Autopilot','H · R'],['Fine pitch up / down','X / Z'],['Landing gear · Flaps','G · F'],['Free camera','V'],['Orbit / Free fly','Space'],['Graphics · Engine start','Shift G · I'],['Pitch up / down','S / W'],['Bank left / right','A / D'],['Rudder & steering','Q / E'],['Power up / down','↑ / ↓'],['Wheel brakes','Hold B'],['Flight plan','P'],['Expand map · Lights','M · L'],['ATC reply · Camera · Pause','T · C · Esc']].map(([a,b])=>'<div class=line>'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>Flight continues when you switch tabs. Use Esc to pause or turn off Run in background in the menu. ATC calls automatically. Press T to acknowledge each clearance. During a traffic climb, fly the assigned altitude manually or let an engaged autopilot follow it after readback. At a stand, use T to confirm readiness and again to release brakes. I starts the engines. When the tug stops, T sets the parking brake. Read back the taxi route with T after disconnect. Use 12–18% power and ease off before turns. Follow the gold line on the map. Give way to moving jets. Stop at the runway hold line. Tower will call once traffic clears. Confirm line-up with T. Line up manually and read back takeoff clearance with T.</p><p>Fly takeoff by hand. Use R above 400 ft for route and approach guidance. Take control at 400 ft. After a go-around, climb on runway heading and follow the updated map. Press R above 400 ft to fly the circuit. ATC calls automatically. Press T to accept the landing clearance. After touchdown, reduce power, brake and acknowledge taxi below 27 kt. Stop nose-in at your stand and press T. Use L for Auto, All or Off. Hold S or W for a loop, A or D for a roll. Combine pitch and roll for a barrel roll. Tap X or Z to trim. Watch airspeed during vertical climbs.</p><p>Use G after liftoff and again well before landing. Wait for GEAR DOWN. Route mode extends gear and flaps before handoff. The Cessna, Kestrel, Twin Otter and Extra have fixed wheels.</p><p>V opens the free camera. Drag to orbit and scroll to zoom. Space switches to free flight for the camera. Drag to look, move with WASD, use Q / E to descend or rise, and hold Shift for speed. Space returns to the aircraft. Flying continues in both views.</p><p>On a standard controller use the left stick to fly, triggers for power, A for radio, B to brake, X for flaps Y for camera and the left bumper for landing gear.</p>'
 for(let i=-6;i<=6;i++)$('scale').append(document.createElement('i'))
 let groundFlow,holdFor='',groundWait='',trafficId='',missed=false
 let lastCall=[],pending='',skyTraffic,lastFix='',vectorTime=0
@@ -79,8 +80,8 @@ function requestPush(){
 }
 function startup(){
  if(p.power){
-  const id=groundFlow.taxiBlocker()
-  if(id)return groundHold('taxi',id,'Departure queue on Alpha. Taxi after '+id+'.')
+  const id=groundFlow.taxiBlocker(p)
+  if(id)return groundHold('taxi',id,'Give way to '+id+' on Bravo.')
   groundWait=trafficId=''
   const right=route.sign>0
   promptReply('taxi','Aervelys 21, taxi via Bravo, '+(right?'right':'left')+' on Alpha '+(right?'one':'four')+'. Hold short runway 09.','Read back taxi','taxi'+route.rwy)
@@ -89,32 +90,42 @@ function startup(){
   monitor('Start engines · I')
  }
 }
+function routeLabel(){
+ $('routeText').textContent=(p.circuit?'Go around · ':'Plan · '+(route.length?ports[route.from].code+' → ':''))+ports[route.to].code+' · RWY '+route.rwy
+}
+function orderGoAround(reason){
+ mode='arrival';waiting=clearance=readback=false;pending=trafficId='';crossing=null
+ missed=true;p.circuit=leftCircuit(route)
+ routeLabel()
+ say('Aervelys 21, go around. '+reason+' Climb and fly a left circuit.','Go around','go')
+ monitor('Go around')
+}
 function runwayCall(){
+ if(missed){
+  circuitTarget(p)
+  if(!rejoined(p,route))return
+  p.circuit=null;missed=false
+  routeLabel()
+ }
  if(clearance||pending)return
  const land=mode==='arrival',left=p.z+route.length
  if(land&&(left<0||left>4800||Math.abs(p.x-route.x)>Math.max(90,left*.23)||Math.cos(p.heading)<.93)){
   if(waiting){waiting=false;trafficId='';monitor('Rejoin final')}
   return
  }
- if(land&&missed){
-  if(left<1000||p.y<65)return
-  missed=false
- }
  const busy=traffic.find(a=>a.surfaceJet&&a.blocking)
  const id=busy?.id||(!land&&groundFlow.departureBlocker())
  if(id){
   if(land&&left<Math.max(320,p.v*7)){
-   waiting=false;missed=true;trafficId=''
-   say('Aervelys 21, go around. Runway occupied. Fly a left circuit.','Go around','go')
-   monitor('Go around')
+   orderGoAround('Runway occupied.')
    return
   }
   if(!waiting||trafficId!==id){
    waiting=true;trafficId=id
    if(land)say('Aervelys 21, continue approach. '+id+' vacating. Expect late clearance.','Stand by','traffic')
    else if(busy)say('Aervelys 21, hold position. '+id+' on the runway.','Stand by',id==='NB42'?'hold':'standby')
-   else say('Aervelys 21, hold position. '+(id==='slot'?'Await departure release.':'Departure spacing behind '+id+'.'),'Stand by','holdPosition')
-   monitor(id==='slot'?'Stand by':'Stand by · '+id)
+   else say('Aervelys 21, hold position. Departure spacing behind '+id+'.','Stand by','holdPosition')
+   monitor('Stand by · '+id)
   }
   return
  }
@@ -162,12 +173,12 @@ function reset(ground){
  if(!ground&&route.length)route=plan(route.to,route.to,route.sign)
  if(!inside)camera.rotation.set(0,0,0,'YXZ')
  crossing=null;touch=null;assisted=false;legal=true;auto=false;progress=0;path=null;stopRadio();locate(route);sector=0;wx=climate(weather,hour,cycle,0);tower(route.from)
- $('routeText').textContent='Plan · '+(route.length?ports[route.from].code+' → ':'')+ports[route.to].code+' · RWY '+route.rwy
  $('runway').textContent='Restart on runway '+route.rwy
  pending='';lastFix='';vectorTime=0;skyTraffic=airspace(route)
  clock=0;traffic=contacts(0);waiting=readback=braking=false
  menu.close();k.clear();p=spawn(ground,ui.user().model);if(mission===6){p.power=0;p.throttle=0;p.y=p.spec.jet?430:260;p.flaps=false;p.v=p.spec.ref*1.16;}active=ended=clearance=false;notice='';until=0;mode=ground?'departure':'arrival'
 
+ routeLabel()
  groundFlow=apronTraffic(route,ground&&route.gate?'gate':mode)
  holdFor=groundWait=trafficId='';missed=false
  traffic.push(...groundFlow.list())
@@ -206,8 +217,8 @@ function autopilot(){
  if(auto)return takeControl()
  if(mission>=5)return flash('Manual flight required for this mission')
  if(ended)return
- if(mode!=='cruise'||!engage(p,route)){
-  return flash(p.ground||mode==='cruise'?'AP available en route above 400 ft':'Manual flight · AP unavailable on final')
+ if(!['cruise','arrival'].includes(mode)||!engage(p,route)){
+  return flash(p.ground||p.y<=apFloor?'AP available above 400 ft':'AP unavailable · Check route alignment')
  }
  k.clear();braking=false;auto=active=assisted=true
  flash('Route active · R or flight controls to disconnect')
@@ -387,17 +398,17 @@ function update(dt){
   return
  }
  if(mode==='cruise'&&route.length+p.z<=handoff){
-  auto=false;p.pitchRate=0;sector=route.length;mode='arrival'
+  sector=route.length;mode='arrival'
   groundFlow=apronTraffic(route,mode,true);holdFor=trafficId='';missed=false
   pending='';clearance=readback=waiting=false;tower(route.to)
-  flash('Your controls · Manual final')
+  flash(auto?'AP approach · Manual at 400 ft':'Contact Tower')
  }
  if(auto&&!canEngage(p,route))takeControl()
  traffic=contacts(clock)
  if(sector)traffic=traffic.map(a=>({...a,x:a.x+route.x,z:a.z-sector}))
  if(stunt)traffic=[]
  if(!stunt){
-  traffic.push(...groundFlow.step(dt,p,mode))
+  traffic.push(...groundFlow.step(dt,p,groundWait==='crossing'||pending==='resumeTaxi'?'holdTurn':mode))
   controlTraffic()
  }
  if(groundWait==='push')requestPush()
@@ -406,15 +417,15 @@ function update(dt){
   // Keep Bravo traffic upstream of the turn while a departure crosses
   // Alpha. Release it by radio once the conflicting tail is clear.
   const e=entry(route),a=airportPoint(route,p),distance=(e-a.z)*route.sign
-  const cross=traffic.find(j=>j.surfaceJet&&j.state==='lineup'&&j.x*route.sign>22)
+  const cross=groundFlow.turnBlocker()
   if(groundWait==='crossing'){
    if(!cross){
     groundWait=trafficId=''
     promptReply('resumeTaxi','Aervelys 21, continue via Bravo. Hold short runway 09.','Read back taxi','taxi'+route.rwy)
    }
-  }else if(cross&&a.x>183&&distance>55&&distance<95+p.v*p.v/8){
+  }else if(cross&&a.x>183&&distance>55&&distance<80+p.v*p.v/8){
    braking=true
-   groundHold('crossing',cross.id,'Hold on Bravo. '+cross.id+' crossing ahead.')
+   groundHold('crossing',cross,'Hold on Bravo. '+cross+' crossing ahead.')
   }
  }
  if(mode==='departure'||mode==='arrival')runwayCall()
@@ -474,6 +485,9 @@ function update(dt){
  let impact
  if(auto)assist(p,route,wx,dt,skyTraffic.conflict?.accepted?skyTraffic.conflict.target:null)
  else step(p,braking?new Set([...k,'KeyB']):k,dt,-Infinity)
+ if(auto&&p.y<=apFloor){
+  takeControl();p.pitchRate=0;flash('400 ft · Your controls')
+ }
  if(!p.ground){p.x+=wx.wind*dt;p.vy+=wx.wet*Math.sin(clock*2.27)*.64*dt}
  const a=airportPoint(route,p,!!sector)
  const hit=strike(p,a,surface,traffic)
@@ -481,7 +495,7 @@ function update(dt){
  if(hit?.landing){
   impact=p.vy;p.y=0;p.ground=true;p.vy=0;p.stall=false
  }
- warnings.check(p,route,mode,clock,sound&&!timeline?.catchingUp&&!timeline?.away,wx)
+ warnings.check(p,route,missed?'goAround':mode,clock,sound&&!timeline?.catchingUp&&!timeline?.away,wx)
  if(p.ground&&mode==='departure'&&p.v>1&&occupied(traffic)){legal=false;flash('Runway occupied · Brake now')}
  if(p.ground){
   if(p.taxi||mode==='landing'&&route.gate){
@@ -494,7 +508,7 @@ function update(dt){
  const east=ports[route.from].east+(route.sign<0?1900:0)-p.z*route.sign,north=ports[route.from].north-p.x*route.sign
  if(Math.abs(north)>58000||Math.abs(east)>103000||p.y>20500)return show('Outside Asteria airspace',true)
  if(impact!==undefined){
-  waiting=missed=false;trafficId=''
+  waiting=missed=false;trafficId='';p.circuit=null;routeLabel()
   pending='';touch=touchdown(p,route,impact,clock,clearance,crossing)
   mode='landing';p.pitchRate=0
   p.roll=0;p.pitch=Math.max(0,Math.min(p.pitch,.075))
@@ -502,7 +516,7 @@ function update(dt){
   monitor(route.gate?'Slow to 27 kt':'Brake to stop')
  }
  if(mode==='landing'&&p.ground&&touch)rollout(touch,p,route,clock,braking||k.has('KeyB')||p.stick?.brake)
- if(mode==='landing'&&!p.ground){mode='arrival';pending='';clearance=readback=false;say('Aervelys 21, fly a left circuit.','Fly circuit','bounce');monitor('Fly circuit')}
+ if(mode==='landing'&&!p.ground)orderGoAround('Airborne again.')
  if(mode==='landing'&&p.v<.2&&!route.gate)return show(clearance?'Landing complete':'Stopped without clearance',true)
  if(!p.ground&&mode==='departure'){
   if(!clearance)legal=false
@@ -515,7 +529,7 @@ function update(dt){
   }else monitor('Fly circuit')
   clearance=false
  }
- if(mode==='arrival'&&p.z+route.length<0&&(clearance||pending==='runway')&&p.y>38){pending='';clearance=readback=false;say('Aervelys 21, go around. Climb and fly a left circuit.','Fly circuit','go');monitor('Fly circuit')}
+ if(mode==='arrival'&&!missed&&p.z+route.length<0&&(clearance||pending==='runway'||waiting)&&p.y>38)orderGoAround('Threshold passed high.')
 }
 function degrees(a){return String((fmt(a)%360+360)%360).padStart(3,'0')}
 function hint(g){
@@ -523,7 +537,11 @@ function hint(g){
  const spec=p.spec
  if(p.stall&&!p.ground)return 'STALL · Lower nose and add power'
  if(groundWait)return (groundWait==='push'?'Pushback':'Taxi')+' on hold · '+trafficId
- if(missed&&mode==='arrival')return 'GO AROUND · Climb and rejoin circuit'
+ if(missed&&mode==='arrival'){
+  const f=p.circuit.points[p.circuit.index]
+  const heading=route.course+Math.atan2(f.x-p.x,p.z-f.z)/rad
+  return 'GO AROUND · '+(auto?'AP · ':p.y>apFloor&&mission<5?'R AP · ':'')+f.leg+' '+degrees(heading)+'° · '+feet(f.h)+' ft'
+ }
  if(holdFor)return 'Hold short · '+holdFor+' · Wait for Tower'
  if(pending==='resumeTaxi')return 'T read back · Continue taxi'
  if(pending==='line')return 'T confirm line-up'
@@ -536,7 +554,7 @@ function hint(g){
   })
   if(ahead)return 'B brake · Give way to '+ahead.id
  }
- if(waiting)return trafficId==='slot'?'Hold position · Wait for Tower':trafficId+(p.ground?' · Hold position':' · Continue approach')
+ if(waiting)return trafficId+(p.ground?' · Hold position':' · Continue approach')
  if(mode==='arrival'&&p.y<5&&p.vy<0)return 'Flare gently · S nose up · ↓ idle'
  if(pending==='runway')return 'T read back · '+(p.ground?'Takeoff':'Landing')+' RWY '+route.rwy
  const c=skyTraffic.conflict
@@ -576,10 +594,11 @@ function hint(g){
  if(mode==='stunt')return fmt(p.pitch/rad)+'° pitch · '+fmt(p.roll/rad)+'° bank · T return'
  if(mode==='cruise'){
   if(pending==='vector'&&p.y>122&&g.remaining>5400)return 'T read back · '+g.next.id+' · '+degrees(g.bearing)+'°'
-  if(auto&&g.remaining<5400)return 'Manual final in '+Math.ceil((g.remaining-handoff)/p.v)+' s · '+knots(spec.ref)+' KT'
+  if(auto&&g.remaining<5400)return 'AP approach · Manual at 400 ft · '+knots(spec.ref)+' KT'
   if(p.y<122)return 'Climb to 400 ft'+(spec.gearTime&&p.gearDown?' · G gear up':'')
   return (auto?'AP · ':mission<5?'R route · ':'')+g.next.id+'  '+degrees(g.bearing)+'° · '+g.fixNm.toFixed(1)+' NM · '+fmt(g.next.h*3.281)+' FT'
  }
+ if(auto)return 'AP approach · Manual at 400 ft · '+knots(spec.ref)+' KT'
  if(!active)return 'Approach · '+knots(spec.ref)+' KT'
  if(g.remaining< -100)return 'Fly circuit · Return '+degrees(g.bearing)+'°'
  const delta=fmt(p.y*3.281-g.alt)
@@ -659,7 +678,7 @@ function render(dt=1/60){
  if(warn)msg=p.gearDown?'GEAR IN TRANSIT · Check before landing':'GEAR UP · Press G to lower landing gear'
  $('autoPilot').setAttribute('aria-pressed',String(auto))
  $('autoPilot').textContent=auto?'AP ON':'AP'
- $('autoPilot').setAttribute('aria-disabled',String(!auto&&(mode!=='cruise'||mission>=5||!canEngage(p,route))))
+ $('autoPilot').setAttribute('aria-disabled',String(!auto&&(!['cruise','arrival'].includes(mode)||mission>=5||!canEngage(p,route))))
  $('lights').style.opacity=lightMode==='Off'?'.48':'1'
 
  if(!ready())warnings.silence()
